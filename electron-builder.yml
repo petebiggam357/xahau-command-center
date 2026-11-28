@@ -1,0 +1,80 @@
+appId: com.xahau.command-center
+productName: XAHAU Command Center
+copyright: Copyright © 2026 XAHAU Command Center Contributors
+publish:
+  provider: github
+  owner: petebiggam357
+  repo: xahau-command-center
+  releaseType: prerelease
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+  - "!node_modules/three/**"
+  - "!node_modules/xahau/**"
+  - "!node_modules/xahau-binary-codec/**"
+  - "!node_modules/ripple-binary-codec/**"
+  - "!node_modules/ripple-keypairs/**"
+  - "!node_modules/ripple-address-codec/**"
+  - "!node_modules/lucide-react/**"
+  - "!node_modules/react/**"
+  - "!node_modules/react-dom/**"
+  - "!node_modules/qrcode/**"
+  - "!node_modules/zustand/**"
+  - "!node_modules/@noble/**"
+  - "!node_modules/@xrplf/**"
+  - "!node_modules/**/*.map"
+  - "!node_modules/**/*.d.ts"
+  - "!node_modules/**/README*"
+  - "!node_modules/**/CHANGELOG*"
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+  - from: build/bin
+    to: bin
+asar: true
+asarUnpack:
+  - node_modules/sql.js/dist/*.wasm
+electronLanguages:
+  - en-US
+compression: normal
+linux:
+  category: Network;Development;Utility
+  icon: build/icons
+  desktop:
+    Name: XAHAU Command Center
+    Comment: Real-Time Xahau Network Command Center, Rust Vault & xahaud Node Ops
+    StartupWMClass: xahau-command-center
+    Icon: xahau-command-center
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  artifactName: XAHAU-Command-Center-${version}-linux-${arch}.${ext}
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  artifactName: XAHAU-Command-Center-${version}-win-${arch}-setup.${ext}
+portable:
+  artifactName: XAHAU-Command-Center-${version}-win-${arch}-portable.${ext}
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+  target:
+    - target: dmg
+      arch:
+        - arm64
+  artifactName: XAHAU-Command-Center-${version}-mac-${arch}.${ext}
