@@ -29,7 +29,29 @@
   box-shadow: 0 10px 30px rgba(2, 6, 23, 0.55);
 }
 
-/* v0.2.0-beta Selectable HUD Themes */
+/* Signature Xahau Gold Default HUD Theme (v0.0.2-alpha) */
+[data-theme='xahau-gold'] .hud-grid-bg {
+  background-color: #07060a;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(245, 158, 11, 0.12), transparent 38%),
+    radial-gradient(circle at 82% 85%, rgba(34, 211, 238, 0.08), transparent 42%),
+    linear-gradient(rgba(251, 191, 36, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(251, 191, 36, 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+[data-theme='xahau-gold'] .hud-panel {
+  background: linear-gradient(180deg, rgba(20, 17, 13, 0.92) 0%, rgba(10, 10, 14, 0.96) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  box-shadow: 0 10px 30px rgba(4, 3, 2, 0.65);
+}
+[data-theme='xahau-gold'] ::-webkit-scrollbar-thumb {
+  background: rgba(251, 191, 36, 0.3);
+}
+[data-theme='xahau-gold'] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(251, 191, 36, 0.55);
+}
+
+/* Selectable HUD Themes */
 [data-theme='emerald-matrix'] .hud-grid-bg {
   background-color: #030d09;
   background-image:

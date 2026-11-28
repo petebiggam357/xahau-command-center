@@ -1,3 +1,4 @@
+import { decode as decodeBinaryStObject } from 'xahau';
 import type {
   AmendmentVoteRecord,
   ChartTimeframe,
@@ -32,7 +33,32 @@ import {
   canonicalTokenKey,
   parseTokenQueryInput,
 } from '../src/shared/tokenDiscoveryUtils';
+import { computeOrderbookMidPrice } from '../src/shared/xahauUtils';
 import type { XrplStreamManager } from './xrplStream';
+
+export function decodeValidatorManifestMetadata(manifestBase64?: string): {
+  domain?: string;
+  sequence?: number;
+  signingPubKey?: string;
+} {
+  if (!manifestBase64 || typeof manifestBase64 !== 'string') return {};
+  try {
+    const hex = Buffer.from(manifestBase64.trim(), 'base64').toString('hex').toUpperCase();
+    if (!hex || hex.length < 16) return {};
+    const parsed = decodeBinaryStObject(hex) as Record<string, unknown>;
+    const rawDomain = typeof parsed.Domain === 'string' ? parsed.Domain : undefined;
+    const domain = rawDomain ? (decodeHexAscii(rawDomain) ?? '').replace(/\u0000+$/g, '').trim() : undefined;
+    const sequence = typeof parsed.Sequence === 'number' ? parsed.Sequence : undefined;
+    const signingPubKey = typeof parsed.SigningPubKey === 'string' ? parsed.SigningPubKey : undefined;
+    return {
+      domain: domain || undefined,
+      sequence,
+      signingPubKey,
+    };
+  } catch {
+    return {};
+  }
+}
 
 interface CacheSlot<T> {
   fetchedAt: number;
@@ -128,7 +154,7 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 10_000): Promise
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'XAHAU-Command-Center/0.0.1-alpha',
+        'User-Agent': 'XAHAU-Command-Center/0.0.2-alpha',
       },
     });
     if (!res.ok) {
@@ -506,16 +532,17 @@ export class DirectoryService {
           const pubkey = String(v.validation_public_key ?? '').trim();
           if (!pubkey) return;
           const hub = XAHAU_TOPOLOGY_HUBS[idx % XAHAU_TOPOLOGY_HUBS.length];
+          const manifestMeta = decodeValidatorManifestMetadata(v.manifest);
           validators.push({
             publicKey: pubkey,
             masterKey: pubkey,
-            domain: undefined,
-            domainVerified: true,
+            domain: manifestMeta.domain,
+            domainVerified: Boolean(manifestMeta.domain),
             unl: true,
             agreement1h: 1.0,
             agreement24h: 0.999,
             agreement30d: 0.999,
-            serverVersion: 'xahaud',
+            serverVersion: manifestMeta.sequence ? `xahaud (manifest #${manifestMeta.sequence})` : 'xahaud',
             chain: cacheKey === 'testnet' ? 'xahau-testnet' : 'xahau-mainnet',
             lat: hub.lat,
             lon: hub.lon,
@@ -523,7 +550,7 @@ export class DirectoryService {
           });
           topology.push({
             pubkey,
-            version: 'xahaud',
+            version: manifestMeta.domain ?? 'xahaud',
             country: hub.country,
             lat: hub.lat,
             lon: hub.lon,
@@ -876,6 +903,19 @@ export class DirectoryService {
       }
     }
 
+    const midStats = computeOrderbookMidPrice(bids, asks);
+    let midPriceUsd: number | null = null;
+    if (midStats.midPriceXah !== null) {
+      try {
+        const spot = await this.fetchMarketPrices();
+        if (spot.xrpUsd && spot.xrpUsd > 0) {
+          midPriceUsd = Number((midStats.midPriceXah * spot.xrpUsd).toFixed(6));
+        }
+      } catch {
+        // non-fatal
+      }
+    }
+
     return {
       currency,
       currencyRaw,
@@ -886,6 +926,9 @@ export class DirectoryService {
       flags,
       bids,
       asks,
+      midPriceXah: midStats.midPriceXah,
+      midPriceUsd,
+      spreadPct: midStats.spreadPct,
       amm,
       error,
     };

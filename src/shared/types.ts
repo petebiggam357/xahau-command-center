@@ -210,6 +210,9 @@ export interface TokenOnLedgerReport {
   flags: IssuerRiskFlags;
   bids: OrderbookLevel[];
   asks: OrderbookLevel[];
+  midPriceXah?: number | null;
+  midPriceUsd?: number | null;
+  spreadPct?: number | null;
   amm?: {
     account: string;
     asset1Amount: string;
@@ -808,6 +811,25 @@ export type WalletTxIntent =
       amounts?: AssetSpec[];
       inform?: string;
       memoText?: string;
+    }
+  | {
+      kind: 'SetHook';
+      account: string;
+      mode: 'install' | 'delete';
+      createCodeHex?: string;
+      hookOnHex?: string;
+      hookNamespaceHex?: string;
+      override?: boolean;
+      deleteNamespace?: boolean;
+      hookParameters?: Array<{ name: string; value: string }>;
+    }
+  | {
+      kind: 'CronSet';
+      account: string;
+      mode: 'schedule' | 'cancel';
+      startTimeUnixMs?: number;
+      repeatCount?: number;
+      delaySeconds?: number;
     };
 
 export interface TxPreflightPreview {
@@ -996,7 +1018,7 @@ export interface SavedEndpointProfile {
   createdAt: number;
 }
 
-export type HudThemeId = 'cyber-cyan' | 'emerald-matrix' | 'solar-amber' | 'midnight-contrast';
+export type HudThemeId = 'xahau-gold' | 'cyber-cyan' | 'emerald-matrix' | 'solar-amber' | 'midnight-contrast';
 
 export interface PriceAlertRule {
   id: string;

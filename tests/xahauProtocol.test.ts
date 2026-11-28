@@ -1,7 +1,9 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { encode, encodeForSigning } from 'xahau';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { decodeValidatorManifestMetadata } from '../electron/directoryService';
 import {
   buildXrplTransactionFromIntent,
   WalletVaultService,
@@ -9,7 +11,16 @@ import {
 import type { XrplStreamManager } from '../electron/xrplStream';
 import { NETWORK_PRESETS } from '../src/shared/networks';
 import { generateRippledConfigBundle } from '../src/shared/studioUtils';
-import { classifyTransaction, extractIssuedTokensFromTx, formatXrplAmount } from '../src/shared/xrplCodec';
+import {
+  computeBalanceRewardStatus,
+  computeHookOnBitmask,
+  computeOrderbookMidPrice,
+  decodeHookExecutions,
+  decodeHookOnBitmask,
+  parseGovernanceSummary,
+  XAHAU_REWARD_DELAY_SEC,
+} from '../src/shared/xahauUtils';
+import { classifyTransaction, extractIssuedTokensFromTx, formatXrplAmount, utf8ToHex } from '../src/shared/xrplCodec';
 
 const TEST_ACCOUNT = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh';
 const TEST_DEST = 'rNTfyfJaYFbcqSwTKxNwTC322zFziC5LiE';
@@ -200,5 +211,167 @@ describe('XAHAU Command Center v0.0.1-alpha Native Protocol Suite', () => {
     });
     expect(testCfg.rippledCfg).toContain('[network_id]\n21338');
     expect(testCfg.validatorsTxt).toContain('https://vl.xahau-test.net/');
+  });
+
+  it('computes and decodes Xahau HookOn bitmasks (including non-inverted Invoke bit 99)', () => {
+    const emptyMask = computeHookOnBitmask([]);
+    expect(emptyMask).toBe('FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF7FFFFFFFFFFFFFFFFFFFFFFFF');
+    expect(decodeHookOnBitmask(emptyMask)).toEqual([]);
+
+    const payAndInvoke = computeHookOnBitmask(['Payment', 'Invoke', 'Cron']);
+    const decoded = decodeHookOnBitmask(payAndInvoke);
+    expect(decoded).toContain('Payment');
+    expect(decoded).toContain('Invoke');
+    expect(decoded).toContain('Cron');
+    expect(decoded).not.toContain('Remit');
+  });
+
+  it('builds and binary-encodes SetHook (install/delete) and CronSet (schedule/cancel) via xahau codec', () => {
+    const install = buildXrplTransactionFromIntent({
+      kind: 'SetHook',
+      account: TEST_ACCOUNT,
+      mode: 'install',
+      createCodeHex: '0061736D01000000',
+      hookOnHex: computeHookOnBitmask(['Payment', 'Invoke']),
+      hookNamespaceHex: '1'.repeat(64),
+      override: true,
+    });
+    expect(install.tx.TransactionType).toBe('SetHook');
+    const encodedSetHook = encodeForSigning({
+      ...install.tx,
+      NetworkID: 21337,
+      Sequence: 1,
+      Fee: '100000',
+      SigningPubKey: 'ED' + '00'.repeat(32),
+    } as never);
+    expect(encodedSetHook.length).toBeGreaterThan(20);
+
+    const del = buildXrplTransactionFromIntent({
+      kind: 'SetHook',
+      account: TEST_ACCOUNT,
+      mode: 'delete',
+      deleteNamespace: true,
+    });
+    expect(del.tx.TransactionType).toBe('SetHook');
+
+    const cronSched = buildXrplTransactionFromIntent({
+      kind: 'CronSet',
+      account: TEST_ACCOUNT,
+      mode: 'schedule',
+      startTimeUnixMs: Date.now() + 600_000,
+      repeatCount: 10,
+      delaySeconds: 3600,
+    });
+    expect(cronSched.tx.TransactionType).toBe('CronSet');
+    expect(cronSched.tx.RepeatCount).toBe(10);
+    const encodedCron = encodeForSigning({
+      ...cronSched.tx,
+      NetworkID: 21337,
+      Sequence: 2,
+      Fee: '12',
+      SigningPubKey: 'ED' + '00'.repeat(32),
+    } as never);
+    expect(encodedCron.length).toBeGreaterThan(20);
+
+    const cronCancel = buildXrplTransactionFromIntent({
+      kind: 'CronSet',
+      account: TEST_ACCOUNT,
+      mode: 'cancel',
+    });
+    expect(cronCancel.tx.Flags).toBe(1);
+  });
+
+  it('decodes HookExecutions and EmitDetails from validated Xahau transaction metadata', () => {
+    const trace = decodeHookExecutions({
+      EmitDetails: {
+        EmitParentTxnID: 'B'.repeat(64),
+        EmitHookHash: 'C'.repeat(64),
+        EmitBurden: '1',
+      },
+      meta: {
+        HookExecutions: [
+          {
+            HookExecution: {
+              HookAccount: TEST_DEST,
+              HookHash: 'D'.repeat(64),
+              HookReturnCode: '0',
+              HookReturnString: utf8ToHex('Accepted by Carbon Hook'),
+              HookInstructionCount: '142',
+              HookResult: 3,
+              HookEmitCount: 1,
+              HookStateChangeCount: 2,
+            },
+          },
+        ],
+      },
+    });
+    expect(trace.emitDetails?.emitParentTxnId).toBe('B'.repeat(64));
+    expect(trace.executions).toHaveLength(1);
+    expect(trace.executions[0].resultLabel).toBe('ACCEPT');
+    expect(trace.executions[0].returnString).toBe('Accepted by Carbon Hook');
+    expect(trace.executions[0].emitCount).toBe(1);
+  });
+
+  it('computes live Balance Rewards 30-day countdown, progress, and estimated claimable XAH', () => {
+    const notEnrolled = computeBalanceRewardStatus({ balanceXah: 10_000 });
+    expect(notEnrolled.enrolled).toBe(false);
+
+    const nowMs = Date.UTC(2026, 10, 28, 12, 0, 0);
+    const rippleNowSec = Math.floor(nowMs / 1000) - 946_684_800;
+
+    // 15 days ago => 50% progress, not yet eligible
+    const midCycle = computeBalanceRewardStatus({
+      balanceXah: 30_000,
+      rewardLgrFirst: 10_000_000,
+      rewardTime: rippleNowSec - Math.floor(XAHAU_REWARD_DELAY_SEC / 2),
+      currentLedgerIndex: 10_400_000,
+      nowUnixMs: nowMs,
+    });
+    expect(midCycle.enrolled).toBe(true);
+    expect(midCycle.eligibleNow).toBe(false);
+    expect(midCycle.progressPct).toBe(50);
+    expect(midCycle.estimatedClaimableXah).toBeGreaterThan(45);
+
+    // 31 days ago => eligible NOW
+    const ready = computeBalanceRewardStatus({
+      balanceXah: 30_000,
+      rewardLgrFirst: 10_000_000,
+      rewardTime: rippleNowSec - (XAHAU_REWARD_DELAY_SEC + 86_400),
+      nowUnixMs: nowMs,
+    });
+    expect(ready.eligibleNow).toBe(true);
+    expect(ready.countdownLabel).toBe('Claim Ready NOW');
+  });
+
+  it('decodes signed binary validator manifest domains and computes CLOB mid-price + governance seats', () => {
+    const hexManifest = encode({
+      Sequence: 7,
+      Domain: utf8ToHex('evernode.org'),
+      SigningPubKey: 'ED' + '11'.repeat(32),
+    } as never);
+    const b64Manifest = Buffer.from(hexManifest, 'hex').toString('base64');
+    const meta = decodeValidatorManifestMetadata(b64Manifest);
+    expect(meta.domain).toBe('evernode.org');
+    expect(meta.sequence).toBe(7);
+
+    const mid = computeOrderbookMidPrice(
+      [{ price: 1.9, size: 100, total: 100, account: TEST_ACCOUNT }],
+      [{ price: 2.1, size: 100, total: 100, account: TEST_DEST }]
+    );
+    expect(mid.midPriceXah).toBe(2);
+    expect(mid.spreadPct).toBe(10);
+
+    const gov = parseGovernanceSummary({
+      network_id: 21337,
+      validation_quorum: 10,
+      unl_report: {
+        report: {
+          ActiveValidators: [{ ActiveValidator: { Account: TEST_DEST, PublicKey: 'ED1234' } }],
+        },
+      },
+    });
+    expect(gov?.networkId).toBe(21337);
+    expect(gov?.activeValidators).toHaveLength(1);
+    expect(gov?.activeValidators[0].account).toBe(TEST_DEST);
   });
 });

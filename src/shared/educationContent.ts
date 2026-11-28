@@ -43,11 +43,11 @@ export const EDUCATION_CATEGORY_META: Record<
   { label: string; badgeClass: string }
 > = {
   fundamentals: {
-    label: 'XRPL Fundamentals',
-    badgeClass: 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200',
+    label: 'Xahau Fundamentals',
+    badgeClass: 'bg-amber-500/15 border-amber-400/40 text-amber-200',
   },
   defi: {
-    label: 'DeFi, DEX & AMM',
+    label: 'Hooks, Rewards & DEX',
     badgeClass: 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200',
   },
   security: {
@@ -55,8 +55,8 @@ export const EDUCATION_CATEGORY_META: Record<
     badgeClass: 'bg-violet-500/15 border-violet-400/40 text-violet-200',
   },
   nodeops: {
-    label: 'Institutional & Node Ops',
-    badgeClass: 'bg-amber-500/15 border-amber-400/40 text-amber-200',
+    label: 'Governance & xahaud Ops',
+    badgeClass: 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200',
   },
   'command-center': {
     label: 'Command Center Mastery',
@@ -66,589 +66,603 @@ export const EDUCATION_CATEGORY_META: Record<
 
 export const EDUCATION_LESSONS: EducationLesson[] = [
   {
-    id: 'xrpl-consensus-unl',
+    id: 'xahau-consensus-networkid',
     category: 'fundamentals',
     level: 'Beginner',
     readMinutes: 4,
-    title: 'How Xahau Consensus & the 80% UNL Quorum Work',
+    title: 'Xahau Consensus, NetworkID (21337) & 3.5s Finality',
     summary:
-      'Why the Xahau Network achieves deterministic 3–5 second finality without Proof-of-Work mining or staking lockups.',
+      'How Xahau delivers deterministic 3–5 second finality with zero Proof-of-Work mining, plus why NetworkID protects every signed transaction from cross-chain replay.',
     appTab: 'command',
     appCta: 'Watch Live Consensus Core',
     keyTakeaways: [
-      'Ledgers close every ~3.5 seconds via the Federated Byzantine Agreement (Xahau Consensus Protocol).',
-      'Validators exchange proposals across rounds (Open → Establish → Accepted) until ≥80% of a node’s Unique Node List (UNL) agrees on the exact transaction set.',
-      'Once validated, a ledger is final and irreversible—there are no probabilistic block reorganizations.',
+      'Xahau closes ledgers every ~3.5 seconds via Federated Byzantine Agreement with an 80% UNL supermajority.',
+      'Every transaction on Xahau Mainnet MUST include NetworkID: 21337 (Testnet & JSHooks Devnet use 21338) to prevent replay attacks against XRPL.',
+      'Once a ledger reaches 80% UNL validation, settlement is final and irreversible—no block reorgs.',
     ],
     sections: [
       {
-        heading: 'No Mining, No Staking Wars',
-        body: 'Unlike Proof-of-Work chains that burn electricity to race for block hashes, Xahau validators independently run the consensus algorithm every few seconds. Each server maintains a Unique Node List (UNL) of trusted validators it listens to so that no single party can halt or fork the ledger.',
+        heading: 'Purpose-Built Smart Contract Sidechain in the XRPL Ecosystem',
+        body: 'Xahau is a standalone Layer-1 ledger powered by the xahaud engine (an evolution of rippled) featuring native WebAssembly Hooks, Balance Rewards, XLS-35 URITokens, XLS-55 Remit, and on-ledger Governance. Its native gas and reserve asset is XAH (1 XAH = 1,000,000 drops).',
       },
       {
-        heading: 'The Three Phases You See in Command Deck',
-        body: 'During OPEN, transactions stream into the open ledger. During ESTABLISH, validators propose transaction sets and converge toward agreement. Once 80% of UNL validators sign the identical ledger hash, the ledger enters ACCEPTED / VALIDATED and triggers the green shockwave in the Consensus Core.',
-      },
-      {
-        heading: 'Protocol Amendments (On-Ledger Governance)',
-        body: 'New Xahau features (like XLS-30 AMM, MPTs, or Clawback) activate only when ≥80% of UNL validators vote YES continuously for two full weeks. You can track live amendment voting percentages in the Validators tab.',
+        heading: 'Why NetworkID Matters on Every Transaction',
+        body: 'Because Xahau shares classic r-address encoding with XRPL, Xahau enforces XLS-32 NetworkID (> 1024) inside every signed transaction blob. XAHAU Command Center automatically injects NetworkID 21337 (Mainnet) or 21338 (Testnet/Devnet) during preflight so your transactions never fail with telNETWORK_ID_MAKES_TX_NON_CANONICAL.',
       },
     ],
     proTip:
-      'Open the 3D Globe or Validators tab while watching the Command Deck—every green pulse on the ring corresponds to a real cryptographic validation signature arriving over the Xahau WebSocket stream.',
+      'Use the Top HUD Network Switcher to hop between Mainnet (21337), Testnet (21338), and JSHooks Devnet without restarting the app.',
     links: [
-      { label: 'Xahau Consensus Protocol Docs', url: 'https://xahau.network/docs/concepts/consensus-protocol' },
-      { label: 'Amendments & Governance', url: 'https://xahau.network/docs/concepts/networks-and-servers/amendments' },
+      { label: 'Xahau Official Documentation', url: 'https://docs.xahau.network/' },
+      { label: 'Xahau Network Portal', url: 'https://xahau.network/' },
     ],
   },
   {
-    id: 'accounts-reserves-fees',
+    id: 'xahau-reserves-and-fees',
     category: 'fundamentals',
     level: 'Beginner',
-    readMinutes: 3,
-    title: 'Accounts, XAH Reserves (1 XAH + 0.2 XAH) & Anti-Spam Fees',
+    readMinutes: 4,
+    title: 'XAH Account Reserves (1 XAH Base / 0.2 XAH Owner) & Fee Burn',
     summary:
-      'Understand why new Xahau accounts lock a small base reserve, how object reserves work, and why transaction fees are burned.',
+      'Understand Xahau’s ultra-low account activation reserve, per-object owner reserve, and how dynamic fee escalation defeats spam.',
     appTab: 'wallets',
-    appCta: 'Inspect Your Reserve Meter',
+    appCta: 'Inspect Your Reserve Breakdown',
     keyTakeaways: [
-      '1 XAH = 1,000,000 drops. Standard transaction fees start at just 10–12 drops (~0.000012 XAH).',
-      'Every active account locks a Base Reserve (currently 1 XAH) plus an Owner Reserve (0.2 XAH) for each ledger object it owns (TrustLine, DEX offer, Escrow, Check, NFT page).',
-      'Transaction fees are permanently burned (destroyed), not paid to validators—eliminating MEV and validator fee extraction.',
+      'Activating a new Xahau account requires a base reserve of just 1 XAH (governed dynamically by the Governance Game).',
+      'Each ledger object you own (TrustLine, Open DEX Offer, URIToken, Hook, Cron, or Escrow) locks only 0.2 XAH until removed.',
+      'Standard transactions cost 10 drops (0.00001 XAH), while Hook execution fees scale proportionally to WASM instruction count.',
     ],
     sections: [
       {
-        heading: 'Why Reserves Exist',
-        body: 'Because the entire Xahau state ledger is stored in fast memory/SSD across global nodes, reserves prevent ledger bloat. Your reserve XAH is still yours—removing an unused 0-balance TrustLine or canceling an old DEX offer immediately unlocks that 0.2 XAH back into your spendable balance.',
+        heading: 'Accessible Layer-1 Account Activation',
+        body: 'Xahau lowered the base reserve to 1 XAH and incremental owner reserve to 0.2 XAH so everyday users, developers, and Hook-powered apps can onboard accounts at negligible capital cost while still preventing unbounded ledger bloat.',
       },
       {
-        heading: 'Fee Escalation Under Load',
-        body: 'During high network bursts, the open-ledger fee rises dynamically so legitimate transactions clear smoothly while spam becomes expensive. Our Pre-Flight Signing Modal automatically caps unsafe fees and shows exact drops before you sign.',
+        heading: 'Dynamic Fee Escalation & Hook Compute Metering',
+        body: 'When open-ledger demand spikes, xahaud automatically raises the open-ledger fee auction so spam floods become uneconomical while regular users still pay fractions of a cent. When a transaction invokes a WebAssembly Hook, xahaud meters the Hook’s worst-case instruction count and requires an appropriately sized Fee.',
       },
     ],
     proTip:
-      'Use the Interactive Reserve Calculator right inside this Academy tab to simulate exactly how much XAH stays locked as you add TrustLines, DEX offers, and NFTs.',
+      'Close unused TrustLines, cancel stale DEX offers, or burn unwanted URITokens to immediately reclaim 0.2 XAH per object back into spendable balance.',
     links: [
-      { label: 'Xahau Reserves Official Guide', url: 'https://xahau.network/docs/concepts/accounts/reserves' },
-      { label: 'Transaction Cost & Drops', url: 'https://xahau.network/docs/concepts/transactions/transaction-cost' },
+      { label: 'Xahau Reserves & Fees Docs', url: 'https://docs.xahau.network/' },
+      { label: 'Xahscan Live Metrics', url: 'https://xahscan.com/' },
     ],
   },
   {
-    id: 'dest-tags-xaddresses',
-    category: 'fundamentals',
+    id: 'xahau-balance-rewards',
+    category: 'defi',
     level: 'Beginner',
-    readMinutes: 3,
-    title: 'Destination Tags, X-Addresses & Exchange Deposit Safety',
-    summary:
-      'How shared exchange wallets route deposits and how XAHAU Command Center protects you from missing Destination Tags.',
-    appTab: 'wallets',
-    appCta: 'Open Address Book & Send Guard',
-    keyTakeaways: [
-      'Exchanges (Coinbase, Kraken, Bitstamp, Binance, etc.) often use one shared r-address for all customers and rely on a numeric Destination Tag to credit your account.',
-      'An X-Address (starting with X on Mainnet or T on Testnet) packs both the classic r-address and the Destination Tag into a single checksummed string.',
-      'Our Send form automatically flags known exchanges and saved tagged contacts if you forget a Destination Tag.',
-    ],
-    sections: [
-      {
-        heading: 'When Is a Destination Tag Required?',
-        body: 'If you are sending to your own self-custody wallet (Rust Vault, Ledger, Trezor, Xaman), you do not need a Destination Tag. If you are sending to an exchange or custodial service, ALWAYS include the exact Destination Tag they provide.',
-      },
-      {
-        heading: 'Built-In Safety Net',
-        body: 'Save your frequent exchange deposit addresses in Wallets → Address Book with "Require Tag" enabled and your default tag pre-filled. Whenever you paste an X-Address, click "Decode X-Address" to verify the underlying classic r-address and tag transparently.',
-      },
-    ],
-    proTip:
-      'Enable the `RequireDest` account flag (`AccountSet` in Institutional Studio) on corporate treasury accounts so the Xahau protocol itself rejects any incoming payment that lacks a Destination Tag.',
-    links: [
-      { label: 'Source & Destination Tags', url: 'https://xahau.network/docs/concepts/transactions/source-and-destination-tags' },
-      { label: 'X-Address Format Spec', url: 'https://xrpaddress.info/' },
-    ],
-  },
-  {
-    id: 'trustlines-tokens-risk',
-    category: 'defi',
-    level: 'Intermediate',
     readMinutes: 5,
-    title: 'Issued Tokens (IOUs), TrustLines & Issuer Risk Flags',
+    title: 'Native ~4% APY Balance Rewards (ClaimReward & Accumulator)',
     summary:
-      'How Xahau native tokens work without smart-contract bugs, and how to audit any token issuer for Blackholed, Freeze, or Clawback flags.',
-    appTab: 'tokens',
-    appCta: 'Open Tokens & Issuer Auditor',
-    keyTakeaways: [
-      'Before receiving any issued token (like RLUSD, SOLO, or GateHub USD), your account must create a TrustLine (`TrustSet`) specifying the currency, issuer, and maximum limit.',
-      'TrustLines prevent unsolicited spam/phishing token airdrops from cluttering your wallet.',
-      'Always inspect issuer AccountRoot flags: Blackholed (immutable), GlobalFreeze, NoFreeze, DefaultRipple, and AllowClawback.',
-    ],
-    sections: [
-      {
-        heading: 'Why Xahau Tokens Don’t Need ERC-20 Smart Contracts',
-        body: 'Token accounting is built directly into the C++ `xahaud` protocol as RippleState ledger objects. That eliminates reentrancy bugs, unlimited approval exploits, and malicious transfer hooks common on EVM chains.',
-      },
-      {
-        heading: 'Reading Issuer Risk Flags in Token Explorer',
-        body: 'A "Blackholed" issuer has disabled its master key and set its regular key to a provably unspendable address—meaning no more tokens can ever be minted. Regulated stablecoins (like RLUSD) intentionally retain Freeze/Clawback controls for legal compliance.',
-      },
-    ],
-    proTip:
-      'In Tokens & DEX, click any token to run an authoritative on-ledger audit (`account_info`, `gateway_balances`, `book_offers`, and `amm_info`) directly from the Xahau node rather than trusting third-party metadata alone.',
-    links: [
-      { label: 'TrustLines & Issuing Currencies', url: 'https://xahau.network/docs/concepts/tokens/fungible-tokens' },
-      { label: 'Freezing & Clawback Docs', url: 'https://xahau.network/docs/concepts/tokens/fungible-tokens/freezes' },
-    ],
-  },
-  {
-    id: 'clob-amm-pathfinding',
-    category: 'defi',
-    level: 'Intermediate',
-    readMinutes: 5,
-    title: 'Native CLOB DEX, XLS-30 AMM Pools & Auto-Bridging PathSwap',
-    summary:
-      'How Xahau uniquely fuses an on-ledger Central Limit Order Book (CLOB) with Automated Market Makers (AMM) and multi-hop pathfinding.',
-    appTab: 'wallets',
-    appCta: 'Try Pro DEX & AMM Studio',
-    keyTakeaways: [
-      'XRPL has had a native on-ledger DEX since 2012—orders execute atomically at protocol level without centralized matching engines.',
-      'XLS-30 AMMs use the constant-product invariant (x · y = k) and automatically integrate with the CLOB so traders always receive the best blended execution price.',
-      'Auto-Bridging routes token-to-token swaps through XAH automatically when that yields a better rate.',
-    ],
-    sections: [
-      {
-        heading: 'CLOB vs. AMM in One Unified Liquidity Engine',
-        body: 'When you submit a swap or limit order, the Xahau payment/offer engine checks both open limit orders and the XLS-30 AMM pool simultaneously, consuming whichever side offers the tighter spread.',
-      },
-      {
-        heading: 'Slippage Protection with DeliverMin',
-        body: 'In Wallets → Pro DEX, PathSwap & AMM, our Smart PathSwap queries `ripple_path_find` and automatically sets `SendMax` + `DeliverMin` (`tfPartialPayment`) so your swap never executes worse than your chosen slippage tolerance (0.5%, 1.0%, or 2.5%).',
-      },
-    ],
-    proTip:
-      'LP token holders can vote directly on an AMM pool’s trading fee (0–100 bps) using `AMMVote` right inside the Pro DEX & AMM sub-tab.',
-    links: [
-      { label: 'XRPL Decentralized Exchange', url: 'https://xahau.network/docs/concepts/tokens/decentralized-exchange' },
-      { label: 'XLS-30 Automated Market Makers', url: 'https://xahau.network/docs/concepts/tokens/decentralized-exchange/automated-market-makers' },
-    ],
-  },
-  {
-    id: 'escrows-checks-nfts',
-    category: 'defi',
-    level: 'Intermediate',
-    readMinutes: 4,
-    title: 'Native Escrows, Deferred Checks & XLS-20 NFTs',
-    summary:
-      'Built-in protocol primitives for time-locked payments, pull-based checks, and royalty-enforced NFTs.',
-    appTab: 'wallets',
-    appCta: 'Open Escrows, Checks & NFTs',
-    keyTakeaways: [
-      'Escrows lock XAH on-ledger until a Ripple Epoch timestamp (`FinishAfter`) or crypto-condition is met, with optional `CancelAfter` claw-home.',
-      'Checks let a sender authorize a maximum amount that the recipient pulls later (`CheckCash`)—great for compliance or avoiding unexpected incoming transfers.',
-      'XLS-20 NFTs enforce creator royalties natively on-ledger and support zero-fee minting/offers.',
-    ],
-    sections: [
-      {
-        heading: 'Time-Locked Escrows',
-        body: 'Escrows are used for vesting schedules, milestone releases, and institutional treasury locks. Once `FinishAfter` passes, anyone can submit `EscrowFinish` to release the XAH to the beneficiary.',
-      },
-      {
-        heading: 'XLS-20 NFTs & Safe IPFS Previews',
-        body: 'NFT URIs are stored as hex strings on-ledger. XAHAU Command Center decodes `ipfs://` and `https://` URIs safely (rejecting unsafe schemes) and renders thumbnails in your Wallet NFT Gallery.',
-      },
-    ],
-    proTip:
-      'Test minting an NFT, creating a 2-minute Escrow, and cashing a Check risk-free on Xahau Testnet using the 1-Click Testnet Faucet!',
-    links: [
-      { label: 'Escrow Overview', url: 'https://xahau.network/docs/concepts/payment-types/escrow' },
-      { label: 'XLS-20 NFTokens Docs', url: 'https://xahau.network/docs/concepts/tokens/nfts' },
-    ],
-  },
-  {
-    id: 'rust-vault-hardware-security',
-    category: 'security',
-    level: 'Intermediate',
-    readMinutes: 4,
-    title: 'Self-Custody Mastery: Rust Argon2id Vault, Hardware Wallets & Multi-Sig',
-    summary:
-      'How XAHAU Command Center isolates your private keys in Rust memory, pairs Ledger/Trezor/Cold QR wallets, and coordinates M-of-N Multi-Sign.',
-    appTab: 'wallets',
-    appCta: 'Open Wallets & Security Hub',
-    keyTakeaways: [
-      'Local custodial keys live inside a process-isolated Rust sidecar (`xrpl-vault-sidecar`) encrypted with Argon2id (64 MiB) + AES-256-GCM and wiped via `Zeroizing` RAM buffers.',
-      'For high-value holdings, pair a Ledger (WebHID USB), Trezor (Bridge/WebUSB), Keystone 3 Pro, Tangem, or Xaman cold wallet so private keys never touch your computer.',
-      'Native Xahau Multi-Sign (`SignerListSet`) lets you require e.g. 2-of-3 keys to approve treasury transactions.',
-    ],
-    sections: [
-      {
-        heading: 'Why Process Isolation Matters',
-        body: 'In standard JavaScript wallets, decrypted seeds can linger in V8 garbage-collected heap memory. Our hybrid architecture keeps raw seeds strictly inside the compiled Rust binary—Electron only receives signed transaction blobs.',
-      },
-      {
-        heading: 'Disaster Recovery Best Practices',
-        body: 'Use the Backup button in Wallets to export an encrypted `.xahauvault` file (safe to store on a USB stick because it remains Argon2id + AES-256-GCM ciphertext), AND print our offline Paper Recovery Sheet to handwrite your backup seed in pen.',
-      },
-    ],
-    proTip:
-      'Never screenshot or email your family seed (`sEd…` / `s…`). Always verify the network badge (`MAINNET` vs `TESTNET`) in the Pre-Flight Confirmation Modal before signing.',
-    links: [
-      { label: 'Cryptographic Keys on Xahau', url: 'https://xahau.network/docs/concepts/accounts/cryptographic-keys' },
-      { label: 'Multi-Signing on Xahau', url: 'https://xahau.network/docs/concepts/accounts/multi-signing' },
-    ],
-  },
-  {
-    id: 'institutional-mpt-oracle-did',
-    category: 'nodeops',
-    level: 'Advanced',
-    readMinutes: 5,
-    title: 'Institutional Xahau: MPTs, XLS-47 Oracles, XLS-40 DIDs & xrp-ledger.toml',
-    summary:
-      'Next-generation enterprise primitives for tokenized real-world assets (RWAs), on-ledger price feeds, and verifiable identity.',
-    appTab: 'primitives',
-    appCta: 'Open Institutional Studio',
-    keyTakeaways: [
-      'Multi-Purpose Tokens (MPTs) provide compact, institutional fungible tokens with built-in metadata, transfer fees, locking, escrow, and clawback flags.',
-      'XLS-47 Native Price Oracles publish verifiable asset prices on-ledger and aggregate them via `get_aggregate_price`.',
-      'XLS-40 DIDs anchor W3C Decentralized Identifiers (`did:xrpl`) directly to Xahau accounts, while `xrp-ledger.toml` verifies domain ownership.',
-    ],
-    sections: [
-      {
-        heading: 'Domain Verification with xrp-ledger.toml',
-        body: 'Token issuers and validators prove their identity by hosting `/.well-known/xrp-ledger.toml` over HTTPS and setting their on-ledger `AccountSet` Domain field to match. Our Institutional Studio generates, lints, and links your domain in 1 click.',
-      },
-      {
-        heading: 'Regulated RWA Tokenization',
-        body: 'MPTs (`MPTokenIssuanceCreate`) + `Clawback` (`XLS-39`) allow compliant issuers to tokenize bonds, treasuries, or stablecoins with deterministic settlement and auditable supply caps.',
-      },
-    ],
-    proTip:
-      'Always test your `MPTokenIssuanceCreate` flags on Devnet/Testnet first—some issuance flags are immutable once created on Mainnet.',
-    links: [
-      { label: 'Multi-Purpose Tokens (MPT)', url: 'https://xahau.network/docs/concepts/tokens/fungible-tokens/multi-purpose-tokens' },
-      { label: 'XLS-47 Price Oracles', url: 'https://xahau.network/docs/concepts/decentralized-storage/price-oracles' },
-      { label: 'xrp-ledger.toml Standard', url: 'https://xahau.network/docs/references/xrp-ledger-toml' },
-    ],
-  },
-  {
-    id: 'xls65-vaults-and-xls66-lending',
-    category: 'defi',
-    level: 'Intermediate',
-    readMinutes: 5,
-    title: 'XLS-65 Single Asset Vaults & XLS-66 Native Lending Protocol',
-    summary:
-      'How protocol-native single-asset liquidity vaults pair with fixed-term institutional lending and First-Loss Cover waterfalls directly on Xahau Layer 1.',
+      'How Xahau rewards active XAH holders natively at Layer 1 with zero staking lockups, zero slashing, and monthly self-custodial ClaimReward minting.',
     appTab: 'vaults',
-    appCta: 'Open Vaults & Lending',
+    appCta: 'Open Balance Rewards & Countdown',
     keyTakeaways: [
-      'XLS-65 Single Asset Vaults pool one asset (XRP, IOU, or MPT) and issue native XLS-33 MPT Vault Shares — open to everyone or permissioned via XLS-80 Domains.',
-      'XLS-66 plugs directly into XLS-65 Vaults for fixed-term, fixed-rate credit originated by Loan Brokers with off-chain underwriting.',
-      'Loan Brokers post First-Loss Cover on-ledger, which absorbs borrower defaults before regular vault depositors lose any principal.',
+      'Your first ClaimReward transaction opts your account into the on-ledger RewardAccumulator (setting RewardLgrFirst and RewardTime).',
+      'Rewards accrue based on your time-weighted average XAH balance (Area-Under-the-Curve) with zero lockup—your XAH remains 100% liquid.',
+      'After each ~30-day RewardDelay (2,592,000 seconds), submitting ClaimReward mints your accrued XAH directly to your wallet.',
     ],
     sections: [
       {
-        heading: 'Composable Protocol-Native Credit',
-        body: 'Unlike EVM lending protocols that rely on over-collateralized smart contracts, XLS-65 + XLS-66 run natively inside xahaud consensus — enabling compliant RLUSD/XAH credit markets with ~3.5s deterministic settlement.',
+        heading: 'Area-Under-the-Curve Fair Accounting',
+        body: 'Instead of gaming snapshot dates, Xahau tracks RewardAccumulator = Σ(balance × ledgers_elapsed) whenever your account balance changes. When you claim after 30 days, the protocol divides your accumulator by elapsed ledgers to find your true average balance and mints your proportional share (~4% annualized target).',
       },
       {
-        heading: 'Stress-Testing the First-Loss Waterfall',
-        body: 'Use the interactive Yield & First-Loss Waterfall Simulator in the Vaults & Lending tab to model how broker cover protects depositors under different default shocks.',
+        heading: 'Self-Custodial & Hardware-Wallet Friendly',
+        body: 'You never delegate custody to a validator or lock funds in a third-party contract. Even cold storage and Ledger hardware accounts can opt in and claim monthly directly from XAHAU Command Center’s Hooks & Rewards Studio.',
       },
     ],
     proTip:
-      'Watch live validator support toward the 80% quorum threshold for SingleAssetVault (XLS-65) and LendingProtocol (XLS-66) in the top banner of Vaults & Lending or in Validators → Amendment Radar.',
+      'Watch the live 30-day countdown pill right in your Wallet header—as soon as it turns green (CLAIM READY NOW), one click previews and submits ClaimReward.',
     links: [
-      { label: 'XRPL Standards (XLS-65 / XLS-66)', url: 'https://github.com/Xahau/Xahau-Standards' },
+      { label: 'Xahau Balance Rewards Spec', url: 'https://docs.xahau.network/features/protocol-reference/transactions/transaction-types/claimreward' },
     ],
   },
   {
-    id: 'post-quantum-cryptography-xrpl',
+    id: 'xahau-layer1-hooks',
+    category: 'defi',
+    level: 'Intermediate',
+    readMinutes: 6,
+    title: 'Layer-1 WebAssembly Hooks (SetHook, Invoke, accept / rollback / emit)',
+    summary:
+      'Master Xahau’s signature smart-contract engine: lightweight WebAssembly modules attached directly to accounts that inspect, approve, reject, or emit transactions at consensus speed.',
+    appTab: 'vaults',
+    appCta: 'Open SetHook & Invoke Studio',
+    keyTakeaways: [
+      'Hooks are small, deterministic WebAssembly (.wasm) programs installed onto any Xahau account via SetHook.',
+      'A 256-bit HookOn bitmask controls exactly which transaction types wake up a Hook (Payment, Invoke, Remit, Cron, etc.).',
+      'Every Hook ends by calling accept(), rollback(), or emitting autonomous child transactions via emit()—all visible in the Inspector Drawer.',
+    ],
+    sections: [
+      {
+        heading: 'Before-Execution Logic & Atomic Rollbacks',
+        body: 'Unlike EVM chains where contracts only run when called directly, a Xahau Hook can intercept both incoming and outgoing transactions on your account. A Carbon-Split Hook can automatically route 1% of every incoming payment to a charity wallet, or a Firewall Hook can call rollback() to reject unauthorized withdrawals before balances ever change.',
+      },
+      {
+        heading: 'HookState Namespaces & Emitted Transactions',
+        body: 'Each Hook stores persistent key-value data inside a 32-byte HookNamespace (inspectable via account_namespace RPC). Hooks can also emit new on-ledger transactions (tagged with EmitDetails and EmitParentTxnID) that validators automatically execute in subsequent ledgers.',
+      },
+    ],
+    proTip:
+      'Click any Hook-triggered transaction in the Live Stream or Inspector Drawer to see its decoded HookExecutions trace (ACCEPT/ROLLBACK, return string, instruction count, and parent EmitDetails).',
+    links: [
+      { label: 'Hooks Builder Online IDE', url: 'https://hooks-builder.xrpl.org/' },
+      { label: 'Xahau Hooks Developer Docs', url: 'https://docs.xahau.network/' },
+    ],
+  },
+  {
+    id: 'xahau-cronset-xls75',
+    category: 'defi',
+    level: 'Intermediate',
+    readMinutes: 4,
+    title: 'Scheduled On-Ledger Automation with CronSet (XLS-75)',
+    summary:
+      'Trigger recurring Hook executions directly inside Xahau consensus without running off-chain bots, cron servers, or keeper networks.',
+    appTab: 'vaults',
+    appCta: 'Open CronSet Scheduler',
+    keyTakeaways: [
+      'CronSet schedules up to 256 future on-ledger Cron ticks defined by StartTime, RepeatCount, and DelaySeconds.',
+      'Validators deterministically execute each Cron pseudo-transaction when ledger close time reaches the scheduled timestamp.',
+      'Pairing CronSet with a Hook whose HookOn includes Cron enables trustless DCA, vesting releases, payroll, and recurring reward claims.',
+    ],
+    sections: [
+      {
+        heading: 'Zero Off-Chain Keepers Required',
+        body: 'Traditional smart-contract chains cannot wake themselves up on a timer—they rely on centralized keeper bots that can go offline. Xahau’s XLS-75 amendment embeds a native scheduler right into Layer 1 so time-triggered logic executes reliably as long as the network produces ledgers.',
+      },
+      {
+        heading: 'Clean Cancellation & Reserve Reclaim',
+        body: 'An active Cron object reserves 0.2 XAH. Once RepeatCount reaches zero—or whenever you submit CronSet with tfCronUnset (Flags: 1)—the Cron object is removed and your 0.2 XAH owner reserve unlocks automatically.',
+      },
+    ],
+    proTip:
+      'Remember to check the "Cron" box in the HookOn bitmask grid when deploying your Hook via SetHook so your Hook actually triggers when the scheduled Cron fires!',
+    links: [
+      { label: 'Xahau Protocol Reference', url: 'https://docs.xahau.network/' },
+    ],
+  },
+  {
+    id: 'xahau-uritokens-xls35',
+    category: 'defi',
+    level: 'Beginner',
+    readMinutes: 5,
+    title: 'XLS-35 URITokens: Ultra-Lean Native NFTs on Xahau',
+    summary:
+      'Why Xahau replaced multi-object NFToken pages with XLS-35 URITokens—cleaner ownership, built-in sell offers, and simpler Hook interoperability.',
+    appTab: 'nftstudio',
+    appCta: 'Open URIToken Studio',
+    keyTakeaways: [
+      'Each URIToken is a single first-class ledger object carrying its Owner, Issuer, URI, optional SHA-512Half Digest, and optional sale Amount.',
+      'Minting with an Amount lets you list a URIToken for sale in a single atomic URITokenMint transaction—no separate offer step needed.',
+      'Buyers settle atomically via URITokenBuy; owners can burn burnable tokens with URITokenBurn to reclaim the 0.2 XAH owner reserve.',
+    ],
+    sections: [
+      {
+        heading: 'One Object, Zero Offer Clutter',
+        body: 'Whereas XRPL XLS-20 splits NFTs across 32-token pages plus separate NFTokenOffer objects, Xahau’s XLS-35 stores the active sale price and optional buyer restriction right on the URIToken object itself. That makes Hook inspection, marketplace settlement, and auditing dramatically cleaner.',
+      },
+      {
+        heading: 'Optional Cryptographic Digest Verification',
+        body: 'Creators can attach a 32-byte (64-hex) Digest hash during URITokenMint so wallets and marketplaces can cryptographically verify that off-chain IPFS/Arweave metadata has never been tampered with.',
+      },
+    ],
+    proTip:
+      'Pin your artwork and JSON metadata to IPFS before minting so the ipfs:// URI embedded in your URIToken remains content-addressed forever.',
+    links: [
+      { label: 'XLS-35 URIToken Docs', url: 'https://docs.xahau.network/features/protocol-reference/transactions/transaction-types/uritokenmint' },
+    ],
+  },
+  {
+    id: 'xahau-remit-xls55',
+    category: 'defi',
+    level: 'Intermediate',
+    readMinutes: 4,
+    title: 'XLS-55 Remit: Atomic Multi-Asset Push Payments',
+    summary:
+      'Send XAH and multiple issued tokens (like EVR or USD) to a recipient in a single atomic transaction—even if they have not created TrustLines yet.',
+    appTab: 'primitives',
+    appCta: 'Open Remit & Clawback Studio',
+    keyTakeaways: [
+      'Remit bundles multiple assets (native XAH + issued IOUs) into one atomic push settlement.',
+      'The sender covers the tiny owner reserve needed to auto-create missing TrustLines on the destination account—eliminating TrustLine onboarding friction.',
+      'Optional Inform address notifies a third-party Hook account when a Remit settles.',
+    ],
+    sections: [
+      {
+        heading: 'Solving the TrustLine Chicken-and-Egg Problem',
+        body: 'Standard IOU payments fail with tecPATH_DRY if the recipient hasn’t manually submitted a TrustSet first. XLS-55 Remit flips the UX: the sender pays the reserve cost to push assets cleanly in one shot, making payroll, airdrops, and checkout payouts effortless.',
+      },
+      {
+        heading: 'Multi-Asset Atomic Payroll & Settlement',
+        body: 'Need to pay a contributor 500 XAH plus 250 EVR in one receipt? Add both entries in Primitives → Remit (XLS-55) and either every asset lands together or none of them move.',
+      },
+    ],
+    proTip:
+      'Always verify the destination address carefully before submitting Remit, as the sender funds any newly created ledger objects on the recipient’s account.',
+    links: [
+      { label: 'XLS-55 Remit Reference', url: 'https://docs.xahau.network/features/protocol-reference/transactions/transaction-types/remit' },
+    ],
+  },
+  {
+    id: 'xahau-clob-dex-tokens',
+    category: 'defi',
+    level: 'Beginner',
+    readMinutes: 4,
+    title: 'TrustLines, Issuer Risk Flags & Native CLOB DEX Trading',
+    summary:
+      'How issued tokens like Evernode (EVR) and GateHub USD work on Xahau, how to audit issuer security flags, and how to trade on the built-in CLOB orderbook.',
+    appTab: 'tokens',
+    appCta: 'Open Tokens & CLOB DEX',
+    keyTakeaways: [
+      'Every non-XAH token is uniquely identified by (Currency Code + Issuer r-address), such as EVR:rEvernodee8dJLaFsujS6q1EiXvZYmHXr8.',
+      'Always inspect Blackhole, GlobalFreeze, NoFreeze, and Clawback flags directly via account_info before trusting or trading an asset.',
+      'Xahau’s native Central Limit Order Book (CLOB) matches limit offers directly inside consensus with zero smart-contract approval risk.',
+    ],
+    sections: [
+      {
+        heading: 'Live On-Ledger Pricing Without Centralized Indexers',
+        body: 'When you click any token in Tokens & DEX, XAHAU Command Center queries book_offers directly from your connected xahaud node, computes the live XAH mid-price and bid/ask spread, and multiplies by live XAH/USD spot to display an instant on-ledger USD valuation.',
+      },
+      {
+        heading: 'Order Execution Modes (Limit, Passive, IOC, FOK)',
+        body: 'Place resting maker orders with Limit or Passive flags, or sweep existing liquidity atomically with Immediate-or-Cancel (IOC) or Fill-or-Kill (FOK) directly from Wallets & DeFi.',
+      },
+    ],
+    proTip:
+      'Pin your favorite Xahau tokens with the ★ icon in Tokens & DEX or search any issuer address directly to discover brand-new on-ledger IOUs immediately.',
+    links: [
+      { label: 'Evernode on Xahau', url: 'https://evernode.org/' },
+      { label: 'Xahscan Token Directory', url: 'https://xahscan.com/' },
+    ],
+  },
+  {
+    id: 'xahau-vault-hardware-security',
+    category: 'security',
+    level: 'Beginner',
+    readMinutes: 5,
+    title: 'Rust Argon2id Vault, Hardware Signers & Air-Gapped Custody',
+    summary:
+      'How XAHAU Command Center isolates private seeds inside a compiled Rust sidecar so renderer UI code can never touch your secret keys.',
+    appTab: 'wallets',
+    appCta: 'Open Secure Wallet Vault',
+    keyTakeaways: [
+      'Seeds are encrypted with Argon2id key derivation + AES-256-GCM inside the native xahau-vault-sidecar Rust binary using zeroizing memory buffers.',
+      'The React UI never receives raw seeds—every transaction is preflighted, displayed in a mandatory Review & Sign modal, and signed out-of-process.',
+      'For large treasuries, combine Ledger USB signing, offline QR signing, or M-of-N on-ledger Multi-Sig (SignerListSet).',
+    ],
+    sections: [
+      {
+        heading: 'Defense-in-Depth Local Architecture',
+        body: 'Even if an external RPC node sends malformed data, signing always happens locally after explicit human approval of the exact NetworkID, Destination, Amount, and Fee. Configurable vault auto-lock automatically purges decrypted keys from RAM after inactivity.',
+      },
+      {
+        heading: 'Multi-Sig & RegularKey Best Practices',
+        body: 'For DAO treasuries or Hook admin accounts, configure a SignerListSet (e.g., 2-of-3 hardware wallets) or assign a hot RegularKey so your master seed stays offline in cold storage permanently.',
+      },
+    ],
+    proTip:
+      'Export an encrypted Vault Backup (.xvault.json) and print an offline Cold Recovery Sheet (which leaves seed words blank for handwriting) from Wallets & DeFi.',
+    links: [
+      { label: 'Xahau Security Docs', url: 'https://docs.xahau.network/' },
+    ],
+  },
+  {
+    id: 'xahau-post-quantum-readiness',
     category: 'security',
     level: 'Advanced',
     readMinutes: 5,
-    title: 'Post-Quantum Cryptography (PQC) on Xahau & Quantum-Shielded Cold Storage',
+    title: 'Post-Quantum Readiness: AccountID Hash Shields & RegularKey Agility',
     summary:
-      'Separate fact from FUD: why AES-256 + Argon2id and unspent Xahau addresses are already shielded against Shor’s algorithm, and how SetRegularKey enables seamless NIST ML-DSA / SLH-DSA migration.',
+      'Separate fact from hype on quantum threats to Ed25519/secp256k1 accounts and learn practical steps to keep Xahau cold vaults quantum-shielded today.',
     appTab: 'wallets',
-    appCta: 'Inspect Quantum Exposure in Wallets',
+    appCta: 'Run Quantum Exposure Audit',
     keyTakeaways: [
-      'AES-256-GCM + Argon2id (our Rust Vault at rest) retains 128-bit post-quantum security against Grover’s algorithm.',
-      'An Xahau r-address is a SHA-256 + RIPEMD-160 hash of the public key — until you sign your first outgoing transaction, your raw public key is hidden on-ledger.',
-      'Unlike UTXO chains, Xahau’s native SetRegularKey + DisableMaster allows rotating to future NIST ML-DSA (Dilithium) or SLH-DSA (SPHINCS+) keys while keeping your exact r-address.',
+      'Local vault encryption (AES-256-GCM + Argon2id) already retains 128-bit security against Grover’s quantum search algorithm.',
+      'A receive-only Xahau r-address hides its raw public key behind SHA-256 + RIPEMD-160—leaving Shor’s algorithm nothing to attack on-ledger.',
+      'Once an account signs an outgoing transaction, its SigningPubKey is public; Xahau’s native SetRegularKey enables seamless future rotation to NIST ML-DSA / SLH-DSA keys.',
     ],
     sections: [
       {
-        heading: 'Immediate Best Practice: Receive-Only PQ-Shielded Cold Vaults',
-        body: 'In Wallets & DeFi, check the live PQ Exposure badge next to your wallet. Keep long-term HODL balances in a fresh, unspent receive-only address ("PQ-SHIELDED") so no classical Ed25519/secp256k1 SigningPubKey is ever published on-ledger.',
+        heading: 'Receive-Only Cold Storage vs. Active Hot Wallets',
+        body: 'In Wallets & DeFi, the PQ badge inspects whether your account has ever published a public key on-ledger (Sequence > 1 or outgoing tx history). Long-term cold vaults that only receive XAH remain cryptographically shielded behind a 160-bit hash.',
       },
       {
-        heading: 'Crypto-Agile Rust Vault & SHA-512 Backups',
-        body: 'Our Rust sidecar isolates all signing in zeroized memory and seals .xahauvault backups with a SHA-512 integrity hash, while our KeyAlgorithm trait is structured to adopt Xahau’s upcoming Post-Quantum signature amendment with zero vault breakage.',
+        heading: 'Crypto-Agility Without Changing Your Address',
+        body: 'Because Xahau decouples your AccountID (r-address) from your signing key via SetRegularKey and SignerListSet, upgrading to future post-quantum signature schemes will require a single key-rotation transaction—not migrating ecosystems.',
       },
     ],
     proTip:
-      'Open Xahau Academy → Interactive Animations → "Post-Quantum Shield vs. Shor’s Algorithm" to visualize hash-shielded cold vaults vs. exposed keys, and export a Security Audit (.md) from Wallets & DeFi for your full PQ score!',
+      'Use the built-in Security Audit (.md) export in Wallets & DeFi to generate a redacted security report of your reserves, flags, and PQ exposure.',
     links: [
-      { label: 'NIST Post-Quantum Cryptography (FIPS 204/205)', url: 'https://csrc.nist.gov/projects/post-quantum-cryptography' },
+      { label: 'NIST Post-Quantum Cryptography', url: 'https://csrc.nist.gov/projects/post-quantum-cryptography' },
     ],
   },
   {
-    id: 'running-your-own-rippled-node',
+    id: 'xahau-governance-and-xahaud',
     category: 'nodeops',
-    level: 'Advanced',
+    level: 'Intermediate',
     readMinutes: 5,
-    title: 'Running Your Own xahaud Node, Custom NVMe Storage & SSH Tunnels',
+    title: 'Xahau Governance Game, UNL Manifests & Self-Hosted xahaud Nodes',
     summary:
-      'Why running your own stock/validator node gives you trustless telemetry, how to store ledger DBs on a fast secondary SSD, and how to secure Admin RPC.',
+      'How Xahau’s two-layer Governance Game manages network parameters and validator seats, and how to spin up a local Docker xahaud stock node.',
     appTab: 'nodeops',
-    appCta: 'Open My Node Ops & Docker',
+    appCta: 'Open Node Ops & Docker Studio',
     keyTakeaways: [
-      'Ledger databases (`NuDB` / `RocksDB`) can grow to tens or hundreds of gigabytes—use our Custom Storage Drive Picker to place `data/db` on a fast internal NVMe or external SSD.',
-      'Set `online_delete` (e.g. `2000` ledgers) to automatically prune old ledger history so disk usage stays bounded.',
-      'NEVER expose Admin RPC port `5005` to the public internet—bind strictly to `127.0.0.1` and use SSH local port forwarding for remote VPS nodes.',
+      'Xahau’s Governance Game uses Layer-1 and Layer-2 Hook tables to vote on RewardRate, RewardDelay, reserves, and UNL validator seats.',
+      'Validator identities in vl.xahau.org carry cryptographically signed binary manifests containing verified operator domains.',
+      'Running a local Docker xahaud stock node (ghcr.io/xahau/xahaud:latest) gives you trustless 1ms local RPC & WebSocket telemetry.',
     ],
     sections: [
       {
-        heading: '1-Click Docker Node with Custom Drive Mounting',
-        body: 'In My Node Ops → 1-Click Docker Node, click "Browse Drive / Folder…" to pick any secondary NVMe or external SSD. Command Center checks free disk space live via `fs.statfs`, generates a secure loopback-only `xahaud.cfg`, and bind-mounts your chosen drive into `ghcr.io/xahau/xahaud:latest`.',
+        heading: 'Transparent On-Ledger Governance (UNLReport)',
+        body: 'Every flag ledger, validators publish UNLReport transactions recording active validators on-ledger. XAHAU Command Center decodes both vl.xahau.org signed manifests (showing verified operator domains in Validators & UNL) and live unl_report seats in Hooks & Rewards → Governance.',
       },
       {
-        heading: 'Visual xahaud.cfg Diff Studio & Safe Backups',
-        body: 'Every config edit displays a red/green unified line diff and automatically creates timestamped `.bak` backups before writing to disk.',
+        heading: '1-Click Managed xahaud Docker Node',
+        body: 'Node Ops generates a tuned xahaud.cfg and validators-xahau.txt with automatic online_delete pruning and peer port 21337, letting you verify Xahau Mainnet or Testnet locally without needing multi-terabyte archive drives.',
       },
     ],
     proTip:
-      'Once your local node is synced, click "Stream Live Visuals From My Node" in My Node Ops (or save it as a Custom Endpoint Profile in the Top HUD Bar) to power the entire Command Center from your own trustless hardware!',
+      'Once your local xahaud container reaches "full" state, switch the Top HUD endpoint to Custom (ws://127.0.0.1:6006/) for completely trustless local queries.',
     links: [
-      { label: 'Install & Run rippled', url: 'https://xahau.network/docs/infrastructure/installation' },
-      { label: 'Capacity Planning & NuDB', url: 'https://xahau.network/docs/infrastructure/installation/capacity-planning' },
-      { label: 'XRPLF xahaud GitHub', url: 'https://github.com/Xahau/rippled' },
+      { label: 'Xahau xahaud GitHub Repo', url: 'https://github.com/Xahau/xahaud' },
+      { label: 'Xahau Validator List (Mainnet)', url: 'https://vl.xahau.org/' },
     ],
   },
   {
-    id: 'command-center-tour',
+    id: 'xahau-command-center-mastery',
     category: 'command-center',
     level: 'Beginner',
     readMinutes: 4,
-    title: 'XAHAU Command Center Complete Feature Tour & Power-User Shortcuts',
+    title: 'Mastering XAHAU Command Center: Shortcuts, Inspector & MCP Hub',
     summary:
-      'Master every cockpit module, keyboard shortcut, Whale Radar, SQLite Analytics, and Performance HUD in under 4 minutes.',
-    appTab: 'command',
-    appCta: 'Go to Command Deck',
+      'Unlock power-user workflows including the Ctrl+K Command Palette, Hook Execution Tracer, SQLite CSV tax exports, and local AI/MCP automation.',
+    appTab: 'rpc',
+    appCta: 'Open RPC & MCP Hub',
     keyTakeaways: [
-      'Press `Ctrl+K` (or `Cmd+K`) anywhere to jump between modules or instantly inspect any `r-address`, 64-char tx hash, or ledger number.',
-      'Click any glowing particle in the Transaction River or any block in the Ledger Ribbon to open the On-Ledger Deep Inspector with decoded UTF-8 Memos.',
-      'Use the Top HUD Bar icons to toggle Whale/Watchlist Audio Pings, Live FPS/Heap Perf HUD, Pause, Reduced Motion, or switch Saved Node Endpoints.',
+      'Press Ctrl+K / Cmd+K anywhere to search any r-address, tx hash, ledger index, or jump straight to any of the 13 modules.',
+      'Click any transaction hash to open the Deep Inspector Drawer with decoded UTF-8 memos, Fund-Flow graph, and Xahau Hook Execution traces.',
+      'Connect local AI assistants via the loopback MCP Server (port 18491) with strict human-in-the-loop signing guardrails.',
     ],
     sections: [
       {
-        heading: 'Every Tab at a Glance',
-        body: 'Command Deck = 60fps Consensus Core & Particle River • 3D Globe = WebGL2 Validator Topology • Validators = UNL Agreement & Amendment Voting Radar • Tokens & DEX = Issuer Audit + CLOB/AMM Curve • Wallets & DeFi = Rust Vault, Address Book, Hardware Hub & PathSwap • Institutional = MPT, Oracles, DID & TOML • My Node Ops = Docker, Custom Drive & Config Diff • Analytics & Tray = Embedded SQLite + CSV Tax Export + 30s Node Watchdog.',
+        heading: 'Keyboard-First Navigation & Custom Themes',
+        body: 'Use Alt+1..9 to jump rapidly across decks, toggle compact sidebar mode, and personalize your cockpit in Analytics & Settings with Xahau Gold (default), Cyber Cyan, Emerald Matrix, Solar Amber, or Midnight High-Contrast.',
       },
       {
-        heading: 'Zero-Cost Learning with Testnet Playground',
-        body: 'Click the `?` Quick-Start button in the Top HUD Bar anytime to launch Testnet Playground mode—practice creating wallets, funding with free Testnet XAH, sending tagged payments, and swapping on the AMM with zero risk.',
+        heading: 'Local SQLite Accounting & Zero Telemetry',
+        body: 'Every validated ledger and tracked wallet transaction is stored locally in SQLite so you can export Koinly/CoinTracker-ready CSV tax logs and redacted diagnostics without ever sending portfolio data to external servers.',
       },
     ],
     proTip:
-      'Enable "Minimize to Tray" and "30s Background Node Watchdog" in Analytics & Tray to get native OS desktop notifications if your self-hosted `xahaud` node ever loses peers or falls out of sync.',
+      'Try the RPC Console presets for unl_report, account_namespace, and feature to inspect live Xahau protocol upgrades directly from consensus.',
     links: [
-      { label: 'XRPL Learning Portal', url: 'https://learn.xrpl.org/' },
-      { label: 'XRPL Developer Docs', url: 'https://xahau.network/docs' },
+      { label: 'XAHAU Command Center GitHub', url: 'https://github.com/petebiggam357/xahau-command-center' },
+      { label: 'Xahau Documentation Hub', url: 'https://docs.xahau.network/' },
     ],
   },
 ];
 
 export const XRPL_GLOSSARY: GlossaryTerm[] = [
   {
-    term: 'UNL / dUNL',
+    term: 'XAH',
     category: 'Protocol',
     definition:
-      'Unique Node List — the curated list of trusted validators a xahaud server listens to during consensus. 80% agreement across the UNL validates each ledger.',
+      'The native asset of the Xahau Network used for transaction fees, account/object reserves, and native Balance Rewards. 1 XAH = 1,000,000 drops.',
   },
   {
-    term: 'Drops',
+    term: 'NetworkID (21337 / 21338)',
     category: 'Protocol',
     definition:
-      'The smallest unit of XAH. 1 XAH = 1,000,000 drops (0.000001 XAH). Base transaction fees are measured in drops (typically 10–12 drops).',
+      'A required uint32 field on every Xahau transaction (21337 for Mainnet, 21338 for Testnet/JSHooks) preventing cross-chain transaction replay with XRPL.',
+  },
+  {
+    term: 'Hook (Layer-1 Smart Contract)',
+    category: 'DeFi',
+    definition:
+      'A small, deterministic WebAssembly (.wasm) program attached directly to a Xahau account via SetHook that inspects transactions and calls accept(), rollback(), or emit().',
+  },
+  {
+    term: 'HookOn Bitmask',
+    category: 'Protocol',
+    definition:
+      'A 256-bit hex bitmask specifying which transaction types trigger a Hook. All bits except ttINVOKE (bit 99) are inverted (0 = trigger, 1 = skip).',
+  },
+  {
+    term: 'HookNamespace',
+    category: 'Protocol',
+    definition:
+      'A 32-byte (64-hex) keyspace isolating a Hook’s persistent on-ledger key-value HookState objects, queryable via the account_namespace RPC.',
+  },
+  {
+    term: 'Invoke',
+    category: 'DeFi',
+    definition:
+      'A lightweight Xahau transaction designed specifically to call a Layer-1 Hook with custom HookParameters and an optional hex Blob payload.',
+  },
+  {
+    term: 'Emitted Transaction (EmitDetails)',
+    category: 'Protocol',
+    definition:
+      'A follow-on transaction programmatically generated by a Hook via emit(), stamped with EmitParentTxnID and EmitHookHash and executed automatically by consensus.',
+  },
+  {
+    term: 'Balance Rewards (ClaimReward)',
+    category: 'DeFi',
+    definition:
+      'Xahau’s native ~4% APY protocol reward paid to opted-in accounts based on time-weighted average XAH balance (RewardAccumulator) with zero staking lockup.',
+  },
+  {
+    term: 'RewardAccumulator',
+    category: 'Protocol',
+    definition:
+      'An AccountRoot field tracking cumulative drops × ledgers elapsed so ClaimReward pays fair Area-Under-the-Curve rewards without snapshot gaming.',
+  },
+  {
+    term: 'CronSet / Cron (XLS-75)',
+    category: 'DeFi',
+    definition:
+      'Xahau’s native on-ledger task scheduler allowing accounts to schedule repeating Cron pseudo-transactions that wake up Hooks autonomously.',
+  },
+  {
+    term: 'URIToken (XLS-35)',
+    category: 'DeFi',
+    definition:
+      'Xahau’s streamlined native NFT standard where each token is a single ledger object holding its URI, optional Digest, owner, and built-in sell offer.',
+  },
+  {
+    term: 'Remit (XLS-55)',
+    category: 'DeFi',
+    definition:
+      'An atomic multi-asset push transaction that delivers XAH and/or multiple IOUs in one transaction while the sender funds any missing recipient TrustLines.',
+  },
+  {
+    term: 'Governance Game',
+    category: 'Node Ops',
+    definition:
+      'Xahau’s on-ledger L1/L2 Hook-based governance system that manages validator UNL seats, reward rate, reward delay, and fee/reserve parameters.',
+  },
+  {
+    term: 'UNLReport',
+    category: 'Node Ops',
+    definition:
+      'A flag-ledger pseudo-transaction recording active Governance validators on-ledger, queryable via the unl_report RPC.',
   },
   {
     term: 'Base & Owner Reserve',
     category: 'Protocol',
     definition:
-      'Minimum XAH locked in an account to prevent ledger spam: currently 1 XAH Base Reserve + 0.2 XAH per owned ledger object (TrustLine, DEX offer, Escrow, NFT page).',
+      'Minimum XAH locked to prevent ledger spam: 1 XAH base reserve per account plus 0.2 XAH per owned ledger object (TrustLine, Offer, URIToken, Hook, Cron).',
   },
   {
-    term: 'Destination Tag',
-    category: 'Protocol',
-    definition:
-      'An unsigned 32-bit integer attached to a payment to identify a specific customer sub-account at an exchange or custodial gateway.',
-  },
-  {
-    term: 'X-Address',
-    category: 'Protocol',
-    definition:
-      'An encoded Xahau address (starting with X on Mainnet or T on Testnet) that combines a classic r-address and optional Destination Tag into one checksummed string.',
-  },
-  {
-    term: 'Amendment',
-    category: 'Protocol',
-    definition:
-      'An on-ledger protocol upgrade voted on by UNL validators. Requires ≥80% validator support continuously for 2 weeks to activate.',
-  },
-  {
-    term: 'TrustLine (RippleState)',
+    term: 'CLOB DEX',
     category: 'DeFi',
     definition:
-      'An explicit opt-in ledger entry linking an account to an issued token currency and issuer up to a maximum balance limit.',
+      'Xahau’s built-in Central Limit Order Book decentralized exchange matching OfferCreate bids and asks directly in consensus with zero LP fee overhead.',
   },
   {
-    term: 'NoRipple Flag',
+    term: 'TrustLine (TrustSet)',
     category: 'DeFi',
     definition:
-      'A TrustLine setting that prevents your balances from rippling across two issuers of the same currency code. Enabled by default for regular users.',
+      'An on-ledger opt-in line specifying the maximum balance of an issued currency (e.g., EVR or USD) an account is willing to hold from a specific issuer.',
+  },
+  {
+    term: 'Clawback',
+    category: 'Security',
+    definition:
+      'An opt-in issuer flag (lsfAllowTrustLineClawback) that allows regulated token issuers to recover issued IOUs for compliance or asset recovery.',
   },
   {
     term: 'Blackholed Account',
     category: 'Security',
     definition:
-      'An issuer account whose master key is disabled and regular key is set to an unspendable address—making token supply permanently immutable.',
+      'An account with its master key disabled (lsfDisableMaster) and RegularKey set to a provably unspendable address (e.g., rrrrrrrrrrrrrrrrrrrrBZbvji), making its supply/rules immutable.',
   },
   {
-    term: 'Clawback (XLS-39)',
-    category: 'DeFi',
-    definition:
-      'An opt-in regulatory issuer flag allowing an authorized asset issuer to recover issued tokens or MPTs for legal compliance.',
-  },
-  {
-    term: 'CLOB + AMM (XLS-30)',
-    category: 'DeFi',
-    definition:
-      'XRPL’s unified liquidity engine combining Central Limit Order Books with constant-product (x·y=k) Automated Market Makers.',
-  },
-  {
-    term: 'Auto-Bridging',
-    category: 'DeFi',
-    definition:
-      'Protocol-level routing that automatically bridges Token A → XAH → Token B when two-hop liquidity beats the direct pair.',
-  },
-  {
-    term: 'MPT (Multi-Purpose Token)',
-    category: 'DeFi',
-    definition:
-      'Compact institutional fungible token standard supporting native metadata, transfer fees, locking, escrow, and compliance controls.',
-  },
-  {
-    term: 'XLS-47 Price Oracle',
-    category: 'Protocol',
-    definition:
-      'Native on-ledger price oracle ledger objects that can be queried and median-aggregated directly by `xahaud` via `get_aggregate_price`.',
-  },
-  {
-    term: 'XLS-40 DID',
-    category: 'Protocol',
-    definition:
-      'W3C Decentralized Identifier (`did:xrpl`) anchored directly on an Xahau account for verifiable institutional or personal credentials.',
-  },
-  {
-    term: 'Argon2id + Zeroize',
+    term: 'Argon2id + AES-256-GCM',
     category: 'Security',
     definition:
-      'Memory-hard key derivation (64 MiB) + deterministic Rust RAM scrubbing used by our isolated `xrpl-vault-sidecar` so private keys never sit in V8 memory.',
+      'Memory-hard password key derivation paired with authenticated symmetric encryption used by xahau-vault-sidecar to protect local wallet seeds at rest.',
   },
   {
-    term: 'Multi-Sign Quorum',
+    term: 'SetRegularKey',
     category: 'Security',
     definition:
-      'An on-ledger `SignerListSet` policy requiring a weighted threshold (e.g. 2-of-3 keys) to authorize transactions from an account.',
+      'A native Xahau transaction that assigns or rotates an account’s active signing key without changing its r-address—enabling hot/cold separation and future PQ migration.',
   },
   {
-    term: 'NuDB vs. RocksDB',
+    term: 'xahaud',
     category: 'Node Ops',
     definition:
-      'Key-value ledger storage engines used by `xahaud`. NuDB is append-only and optimized for high-speed NVMe/SSD drives.',
+      'The official C++ node software powering the Xahau Network, supporting Hooks, Balance Rewards, XLS-35 URITokens, XLS-55 Remit, and XLS-75 Cron.',
   },
   {
-    term: 'online_delete',
+    term: 'Validator Manifest (vl.xahau.org)',
     category: 'Node Ops',
     definition:
-      'A `xahaud.cfg` setting that automatically prunes older ledger history beyond N ledgers (e.g. 2000) to keep disk usage predictable.',
+      'A cryptographically signed binary object published inside Xahau’s UNL list binding a validator master public key to its ephemeral signing key and verified Domain.',
   },
   {
-    term: 'Clio Server',
-    category: 'Node Ops',
+    term: 'Evernode (EVR)',
+    category: 'DeFi',
     definition:
-      'An optimized Xahau API server backed by Cassandra/ScyllaDB that offloads read-heavy RPC/WebSocket queries from peer-to-peer `xahaud` nodes.',
+      'A decentralized Layer-2 smart-contract hosting network built natively on Xahau Hooks, using EVR (rEvernodee8dJLaFsujS6q1EiXvZYmHXr8) for host rewards and governance.',
   },
 ];
 
 export const OFFICIAL_XRPL_LINKS: EducationExternalLink[] = [
   {
-    label: 'XRPL Official Documentation',
-    url: 'https://xahau.network/docs',
-    description: 'Authoritative reference for consensus, transactions, APIs, reserves, and amendments.',
+    label: 'Xahau Network Home',
+    url: 'https://xahau.network/',
+    description: 'Official Xahau Network portal, ecosystem overview, and governance highlights.',
     group: 'Official Docs',
   },
   {
-    label: 'XRPL Learning Portal (learn.xrpl.org)',
-    url: 'https://learn.xrpl.org/',
-    description: 'Structured interactive courses covering Xahau fundamentals, DeFi, tokens, and development.',
+    label: 'Xahau Official Documentation',
+    url: 'https://docs.xahau.network/',
+    description: 'Complete protocol specs for Hooks, Balance Rewards, URITokens, Remit, CronSet, and RPC APIs.',
+    group: 'Official Docs',
+  },
+  {
+    label: 'Xahau Whitepaper & Technical Specs',
+    url: 'https://xahau.network/docs/whitepaper/',
+    description: 'Deep dive into Xahau tokenomics, Burn2Mint, and the two-layer Governance Game.',
+    group: 'Official Docs',
+  },
+  {
+    label: 'Hooks Builder Online IDE',
+    url: 'https://hooks-builder.xrpl.org/',
+    description: 'Write, compile to .wasm, test, and debug Xahau Layer-1 Hooks directly in your browser.',
     group: 'Learning & Dev',
   },
   {
-    label: 'Xahau Consensus Protocol Deep Dive',
-    url: 'https://xahau.network/docs/concepts/consensus-protocol',
-    description: 'Technical walkthrough of UNLs, validation rounds, and deterministic finality.',
-    group: 'Official Docs',
+    label: 'Xahau Testnet Faucet & Portal',
+    url: 'https://xahau-test.net/',
+    description: 'Claim free Testnet XAH and experiment with SetHook, CronSet, and URITokens risk-free.',
+    group: 'Learning & Dev',
   },
   {
-    label: 'XLS-30 AMM & Native DEX Docs',
-    url: 'https://xahau.network/docs/concepts/tokens/decentralized-exchange/automated-market-makers',
-    description: 'Constant-product AMM math, auction slots, fee voting, and CLOB integration.',
-    group: 'Official Docs',
+    label: 'JSHooks Devnet Sandbox',
+    url: 'https://jshooks.xahau-test.net/',
+    description: 'Experimental JavaScript-to-Hook developer test network.',
+    group: 'Learning & Dev',
   },
   {
-    label: 'Multi-Purpose Tokens (MPT) Spec',
-    url: 'https://xahau.network/docs/concepts/tokens/fungible-tokens/multi-purpose-tokens',
-    description: 'Institutional fungible token architecture for RWAs and regulated issuers.',
-    group: 'Official Docs',
-  },
-  {
-    label: 'XRPL Foundation GitHub (rippled)',
-    url: 'https://github.com/Xahau/rippled',
-    description: 'Open-source C++ core server codebase, release notes, and amendment tracker.',
-    group: 'Node & Open Source',
-  },
-  {
-    label: 'Run & Size Your Own xahaud Node',
-    url: 'https://xahau.network/docs/infrastructure/installation/capacity-planning',
-    description: 'Official hardware, RAM, NVMe IOPS, and NuDB storage planning guide.',
-    group: 'Node & Open Source',
-  },
-  {
-    label: 'XRPLF Validator History Service (VHS)',
-    url: 'https://xahscan.com/network/validators',
-    description: 'Live global UNL validator agreement scores, domains, and topology metrics.',
-    group: 'Explorers & Data',
-  },
-  {
-    label: 'XRPScan Explorer & Amendments',
+    label: 'Xahscan Block Explorer (Mainnet)',
     url: 'https://xahscan.com/',
-    description: 'Live explorer, rich list, metrics, and real-time UNL amendment voting tracker.',
+    description: 'Real-time Xahau Mainnet explorer for accounts, transactions, Hooks, tokens, and amendments.',
     group: 'Explorers & Data',
   },
   {
-    label: 'Bithomp Xahau Explorer',
-    url: 'https://bithomp.com/',
-    description: 'Fast account, NFT, username, and transaction explorer for Mainnet & Testnet.',
+    label: 'Xahau Explorer (XRPLWin)',
+    url: 'https://xahau.xrplwin.com/',
+    description: 'Detailed Hook execution trace viewer, URIToken explorer, and governance dashboard.',
     group: 'Explorers & Data',
   },
   {
-    label: 'Xahau Testnet & Devnet Faucets',
-    url: 'https://xahau.network/resources/dev-tools/xrp-faucets',
-    description: 'Official faucet portals for generating free practice XAH on Testnet and Devnet.',
-    group: 'Learning & Dev',
+    label: 'Xahau Mainnet Validator List (UNL)',
+    url: 'https://vl.xahau.org/',
+    description: 'Signed JSON UNL publisher feed with binary validator manifests for Mainnet.',
+    group: 'Explorers & Data',
   },
   {
-    label: 'XRPL Standards (XLS Proposals)',
-    url: 'https://github.com/Xahau/Xahau-Standards',
-    description: 'Community specifications for XLS-20 NFTs, XLS-30 AMM, XLS-39 Clawback, XLS-40 DID & XLS-47 Oracles.',
-    group: 'Learning & Dev',
+    label: 'Xahau xahaud Source Code',
+    url: 'https://github.com/Xahau/xahaud',
+    description: 'Official open-source C++ xahaud server repository and Docker releases.',
+    group: 'Node & Open Source',
+  },
+  {
+    label: 'Evernode Decentralized Hosting',
+    url: 'https://evernode.org/',
+    description: 'Flagship Hook-powered Layer-2 compute network running on Xahau.',
+    group: 'Node & Open Source',
+  },
+  {
+    label: 'XAHAU Command Center Repository',
+    url: 'https://github.com/petebiggam357/xahau-command-center',
+    description: 'Open-source desktop command deck, Rust Argon2id vault sidecar, and releases.',
+    group: 'Node & Open Source',
   },
 ];

@@ -391,7 +391,7 @@ export class McpAgentService {
         res.end(
           JSON.stringify({
             ok: true,
-            service: 'xrpl-command-center-mcp',
+            service: 'xahau-command-center-mcp',
             version: this.deps.appVersion,
             tools: MCP_TOOLS_CATALOG.length,
           })

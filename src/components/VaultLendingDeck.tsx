@@ -1,9 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  CheckCircle2,
+  Clock,
   Code2,
   Cpu,
   ExternalLink,
+  FileCode2,
   Landmark,
   Play,
   Plus,
@@ -11,13 +14,21 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Timer,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { getXrplBridge } from '../services/xrplBridge';
+import {
+  computeBalanceRewardStatus,
+  computeHookOnBitmask,
+  parseGovernanceSummary,
+  XAHAU_HOOKON_TX_OPTIONS,
+} from '../shared/xahauUtils';
 import { shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 
-type StudioTab = 'rewards' | 'hooks' | 'governance';
+type StudioTab = 'rewards' | 'hooks' | 'cron' | 'governance';
 
 const REWARD_RATE_APY = 0.04; // Xahau target ~4% APY native Balance Rewards
 
@@ -25,18 +36,55 @@ export const VaultLendingDeck: React.FC = () => {
   const vaultStatus = useCommandStore((s) => s.vaultStatus);
   const selectedWalletId = useCommandStore((s) => s.selectedWalletId);
   const walletPortfolio = useCommandStore((s) => s.walletPortfolio);
+  const ledgers = useCommandStore((s) => s.ledgers);
   const openTxConfirmModal = useCommandStore((s) => s.openTxConfirmModal);
   const setActiveTab = useCommandStore((s) => s.setActiveTab);
+  const inspectQuery = useCommandStore((s) => s.inspectQuery);
 
   const activeAccount =
     vaultStatus.accounts.find((a) => a.id === selectedWalletId) ?? vaultStatus.accounts[0] ?? null;
 
+  const latestLedgerIndex = ledgers[0]?.ledgerIndex;
+
   const [subTab, setSubTab] = useState<StudioTab>('rewards');
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Live Balance Rewards Countdown & Claimable Calculator
+  const rewardStatus = useMemo(
+    () =>
+      computeBalanceRewardStatus({
+        balanceXah: walletPortfolio?.totalXrp ?? 0,
+        rewardLgrFirst: walletPortfolio?.rewardLgrFirst,
+        rewardTime: walletPortfolio?.rewardTime,
+        rewardAccumulator: walletPortfolio?.rewardAccumulator,
+        currentLedgerIndex: latestLedgerIndex,
+        nowUnixMs: nowTick,
+      }),
+    [walletPortfolio, latestLedgerIndex, nowTick]
+  );
 
   // Balance Rewards Simulator State
   const [simBalanceXah, setSimBalanceXah] = useState('25000');
   const [simMonths, setSimMonths] = useState('12');
   const [simCompound, setSimCompound] = useState(true);
+
+  // SetHook Deploy / Delete Builder State
+  const [wasmHex, setWasmHex] = useState('');
+  const [wasmFileName, setWasmFileName] = useState<string | null>(null);
+  const [hookOnSelected, setHookOnSelected] = useState<string[]>(['Payment', 'Invoke']);
+  const [hookNamespace, setHookNamespace] = useState('0'.repeat(64));
+  const [hookOverride, setHookOverride] = useState(true);
+  const [hookDeleteNs, setHookDeleteNs] = useState(false);
+
+  const computedHookOnHex = useMemo(
+    () => computeHookOnBitmask(hookOnSelected),
+    [hookOnSelected]
+  );
 
   // Hook Invoke Builder State
   const [hookDest, setHookDest] = useState('');
@@ -52,10 +100,18 @@ export const VaultLendingDeck: React.FC = () => {
   const [inspectResult, setInspectResult] = useState<string | null>(null);
   const [inspectError, setInspectError] = useState<string | null>(null);
 
+  // Scheduled CronSet (XLS-75) State
+  const [cronStartDelayMin, setCronStartDelayMin] = useState('5');
+  const [cronRepeatCount, setCronRepeatCount] = useState('12');
+  const [cronDelaySeconds, setCronDelaySeconds] = useState('3600');
+
   // Governance / UNL Report State
   const [govLoading, setGovLoading] = useState(false);
   const [govReport, setGovReport] = useState<Record<string, unknown> | null>(null);
   const [govError, setGovError] = useState<string | null>(null);
+  const [showRawGovJson, setShowRawGovJson] = useState(false);
+
+  const govSummary = useMemo(() => parseGovernanceSummary(govReport), [govReport]);
 
   const rewardProjection = useMemo(() => {
     const principal = Math.max(0, Number(simBalanceXah) || 0);
@@ -68,6 +124,30 @@ export const VaultLendingDeck: React.FC = () => {
     const monthlyAvg = earnedXah / months;
     return { principal, months, finalBalance, earnedXah, monthlyAvg };
   }, [simBalanceXah, simMonths, simCompound]);
+
+  const handleLoadWasmFile = (file: File | null) => {
+    if (!file) return;
+    setWasmFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const buf = reader.result;
+      if (buf instanceof ArrayBuffer) {
+        const bytes = new Uint8Array(buf);
+        let hex = '';
+        for (let i = 0; i < bytes.length; i++) {
+          hex += bytes[i].toString(16).padStart(2, '0');
+        }
+        setWasmHex(hex.toUpperCase());
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  const toggleHookOnType = (txType: string) => {
+    setHookOnSelected((prev) =>
+      prev.includes(txType) ? prev.filter((x) => x !== txType) : [...prev, txType]
+    );
+  };
 
   const handleInspectHooks = async () => {
     const account = (inspectAddr || activeAccount?.address || '').trim();
@@ -162,20 +242,22 @@ export const VaultLendingDeck: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.18em] text-amber-300">
             <Cpu className="w-4 h-4" />
-            Xahau Hooks, Balance Rewards &amp; Governance Studio
+            Xahau Hooks, Balance Rewards, CronSet &amp; Governance Studio
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Claim native ~4% APY XAH Balance Rewards (<code className="text-amber-300">ClaimReward</code>), invoke
-            on-ledger Layer-1 WebAssembly Hooks (<code className="text-cyan-300">Invoke</code>), inspect{' '}
-            <code className="text-cyan-300">account_namespace</code> state, and audit Xahau Governance{' '}
-            <code className="text-emerald-300">UNLReport</code> status.
+            Track live ~4% APY XAH Balance Rewards (<code className="text-amber-300">ClaimReward</code>), deploy or
+            delete WebAssembly Hooks (<code className="text-cyan-300">SetHook</code>), invoke Hooks (
+            <code className="text-cyan-300">Invoke</code>), schedule Layer-1 Cron jobs (
+            <code className="text-violet-300">CronSet</code>), and audit Governance{' '}
+            <code className="text-emerald-300">UNLReport</code> seats.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {([
             { id: 'rewards', label: 'Balance Rewards (4% APY)', icon: Award },
-            { id: 'hooks', label: 'Hooks & Invoke Studio', icon: Code2 },
+            { id: 'hooks', label: 'SetHook & Invoke', icon: Code2 },
+            { id: 'cron', label: 'CronSet (XLS-75)', icon: Timer },
             { id: 'governance', label: 'Governance & UNL', icon: Landmark },
           ] as const).map((item) => {
             const Icon = item.icon;
@@ -212,15 +294,22 @@ export const VaultLendingDeck: React.FC = () => {
             <span className="text-amber-300">No wallet selected — open Wallets &amp; DeFi to unlock or add one</span>
           )}
         </div>
-        <div className="flex items-center gap-3 text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
           <span>
-            Hooks Installed:{' '}
-            <strong className="text-cyan-300">{walletPortfolio?.hookCount ?? 0}</strong>
+            Hooks Installed: <strong className="text-cyan-300">{walletPortfolio?.hookCount ?? 0}</strong>
           </span>
           <span>
-            Rewards Opt-In:{' '}
-            <strong className={walletPortfolio?.rewardLgrFirst ? 'text-emerald-300' : 'text-amber-300'}>
-              {walletPortfolio?.rewardLgrFirst ? `Active (Lgr #${walletPortfolio.rewardLgrFirst.toLocaleString()})` : 'Not Opted In'}
+            Rewards:{' '}
+            <strong
+              className={
+                rewardStatus.eligibleNow
+                  ? 'text-emerald-300'
+                  : rewardStatus.enrolled
+                    ? 'text-amber-300'
+                    : 'text-slate-400'
+              }
+            >
+              {rewardStatus.countdownLabel}
             </strong>
           </span>
           {!activeAccount && (
@@ -235,7 +324,7 @@ export const VaultLendingDeck: React.FC = () => {
         </div>
       </div>
 
-      {/* TAB 1: BALANCE REWARDS */}
+      {/* TAB 1: BALANCE REWARDS WITH LIVE 30-DAY COUNTDOWN */}
       {subTab === 'rewards' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           <div className="xl:col-span-6 hud-panel rounded-2xl p-4 space-y-4">
@@ -244,17 +333,73 @@ export const VaultLendingDeck: React.FC = () => {
                 <Award className="w-4 h-4 text-amber-400" />
                 Xahau Native Balance Rewards (`ClaimReward`)
               </h3>
-              <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 font-mono text-[10px] text-emerald-300">
-                ~4% APY • ZERO LOCKUP
+              <span
+                className={`px-2 py-0.5 rounded font-mono text-[10px] border ${
+                  rewardStatus.eligibleNow
+                    ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200 font-bold'
+                    : 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                }`}
+              >
+                {rewardStatus.eligibleNow ? 'CLAIM READY NOW' : '~4% APY • ZERO LOCKUP'}
               </span>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Xahau rewards active accounts natively at the Layer-1 protocol level without staking lockups or
-              custodial pools. Your first <code className="text-amber-300">ClaimReward</code> opts your account into
-              the Reward Accumulator; subsequent claims (at least every ~30 days) mint your accrued XAH directly to
-              your balance via the Genesis Mint Hook.
-            </p>
+            {/* Live Cycle Progress & Estimated Claimable XAH */}
+            <div className="rounded-xl bg-slate-950/90 border border-amber-400/30 p-3.5 space-y-2.5 font-mono">
+              <div className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 text-slate-300">
+                  <Clock className="w-3.5 h-3.5 text-amber-400" />
+                  30-Day Reward Cycle
+                </span>
+                <span
+                  className={
+                    rewardStatus.eligibleNow
+                      ? 'text-emerald-300 font-bold'
+                      : rewardStatus.enrolled
+                        ? 'text-amber-300 font-semibold'
+                        : 'text-slate-500'
+                  }
+                >
+                  {rewardStatus.countdownLabel} ({rewardStatus.progressPct}%)
+                </span>
+              </div>
+
+              <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  className={`h-full transition-all ${
+                    rewardStatus.eligibleNow
+                      ? 'bg-gradient-to-r from-emerald-500 to-cyan-400'
+                      : 'bg-gradient-to-r from-amber-500 to-yellow-300'
+                  }`}
+                  style={{ width: `${rewardStatus.progressPct}%` }}
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+                <div>
+                  <div className="text-[10px] text-slate-500 uppercase">Est. Claimable</div>
+                  <div className="text-emerald-300 font-bold tabular-nums">
+                    +{rewardStatus.estimatedClaimableXah.toLocaleString(undefined, { maximumFractionDigits: 4 })} XAH
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-500 uppercase">Last Claim</div>
+                  <div className="text-slate-200">
+                    {rewardStatus.lastClaimUnixMs
+                      ? new Date(rewardStatus.lastClaimUnixMs).toLocaleDateString()
+                      : '—'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-500 uppercase">Next Eligible</div>
+                  <div className="text-amber-200">
+                    {rewardStatus.nextClaimUnixMs
+                      ? new Date(rewardStatus.nextClaimUnixMs).toLocaleDateString()
+                      : 'Enroll first'}
+                  </div>
+                </div>
+              </div>
+            </div>
 
             <div className="grid grid-cols-3 gap-2.5 font-mono text-xs">
               <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
@@ -266,7 +411,7 @@ export const VaultLendingDeck: React.FC = () => {
                 </div>
               </div>
               <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
-                <div className="text-[10px] text-slate-500 uppercase">Last Claim Time</div>
+                <div className="text-[10px] text-slate-500 uppercase">RewardTime (Ripple)</div>
                 <div className="text-white font-semibold mt-1">
                   {walletPortfolio?.rewardTime ? String(walletPortfolio.rewardTime) : '—'}
                 </div>
@@ -293,7 +438,7 @@ export const VaultLendingDeck: React.FC = () => {
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/60 text-xs font-semibold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
               >
                 <Sparkles className="w-4 h-4 text-amber-300" />
-                Opt In / Claim XAH Rewards (`ClaimReward`)
+                {rewardStatus.enrolled ? 'Claim Accrued XAH Rewards (`ClaimReward`)' : 'Opt In to Balance Rewards (`ClaimReward`)'}
               </button>
 
               <button
@@ -316,7 +461,18 @@ export const VaultLendingDeck: React.FC = () => {
 
           {/* Interactive 4% APY Simulator */}
           <div className="xl:col-span-6 hud-panel rounded-2xl p-4 space-y-4">
-            <h3 className="text-sm font-semibold text-white">Balance Rewards Yield Simulator (~4% APY)</h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-white">Balance Rewards Yield Simulator (~4% APY)</h3>
+              {walletPortfolio && walletPortfolio.totalXrp > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSimBalanceXah(String(Math.floor(walletPortfolio.totalXrp)))}
+                  className="text-[10px] font-mono text-amber-300 hover:underline"
+                >
+                  Use My Balance ({Math.floor(walletPortfolio.totalXrp).toLocaleString()} XAH)
+                </button>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -378,229 +534,589 @@ export const VaultLendingDeck: React.FC = () => {
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-500">
-              Note: Actual on-ledger reward rate is governed dynamically by Xahau&apos;s Governance Game (target 4%
-              annualized). Claiming requires waiting the minimum reward delay (~30 days) between claims.
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              Xahau computes rewards via an on-ledger Area-Under-the-Curve accumulator (`RewardAccumulator`), rewarding
+              your time-weighted average XAH balance with zero staking lockups or slashing.
             </p>
           </div>
         </div>
       )}
 
-      {/* TAB 2: HOOKS & INVOKE STUDIO */}
+      {/* TAB 2: SETHOOK DEPLOYER, INVOKE & NAMESPACE INSPECTOR */}
       {subTab === 'hooks' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          {/* Invoke Transaction Builder */}
-          <div className="xl:col-span-6 hud-panel rounded-2xl p-4 space-y-3.5">
-            <div className="flex items-center justify-between">
+        <div className="space-y-4">
+          {/* Row 1: SetHook Deploy / Delete Builder */}
+          <div className="hud-panel rounded-2xl p-4 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                <Play className="w-4 h-4 text-cyan-400" />
-                Invoke Xahau Hook (`Invoke`)
+                <FileCode2 className="w-4 h-4 text-amber-400" />
+                Deploy or Delete Layer-1 WebAssembly Hook (`SetHook`)
               </h3>
-              <span className="text-[10px] font-mono text-cyan-300">Layer-1 Smart Contract Call</span>
+              <div className="flex items-center gap-2">
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-[11px] font-mono text-amber-100 hover:bg-amber-500/30">
+                  <Upload className="w-3.5 h-3.5" />
+                  {wasmFileName ? `Loaded: ${wasmFileName}` : 'Load .wasm Binary'}
+                  <input
+                    type="file"
+                    accept=".wasm,application/wasm"
+                    className="hidden"
+                    onChange={(e) => handleLoadWasmFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+              </div>
             </div>
 
-            <p className="text-xs text-slate-400">
-              Send a lightweight <code className="text-cyan-300">Invoke</code> transaction to trigger a Hook installed
-              on a destination account (or your own account) with custom typed <code className="text-cyan-300">HookParameters</code> and optional hex <code className="text-cyan-300">Blob</code>.
-            </p>
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              <div className="xl:col-span-6 space-y-3">
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                    Hook WebAssembly Bytecode Hex (`CreateCode`) {wasmHex ? `• ${(wasmHex.length / 2).toLocaleString()} bytes` : ''}
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={wasmHex}
+                    onChange={(e) => setWasmHex(e.target.value)}
+                    placeholder="0061736D01000000... (Load a compiled .wasm file above or paste hex bytecode)"
+                    className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-[11px] font-mono text-cyan-200 focus:outline-none focus:border-amber-400"
+                  />
+                </div>
 
-            <div>
-              <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                Target Hook Account (Optional r-address)
-              </label>
-              <input
-                type="text"
-                value={hookDest}
-                onChange={(e) => setHookDest(e.target.value)}
-                placeholder="r... (leave blank to invoke self)"
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
-              />
-            </div>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                    HookNamespace (64-Hex Identifier)
+                  </label>
+                  <input
+                    type="text"
+                    value={hookNamespace}
+                    onChange={(e) => setHookNamespace(e.target.value)}
+                    className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
+                  />
+                </div>
 
-            <div>
-              <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                Optional Hex Blob Payload
-              </label>
-              <input
-                type="text"
-                value={hookBlobHex}
-                onChange={(e) => setHookBlobHex(e.target.value)}
-                placeholder="e.g. 48454C4C4F (optional uppercase hex)"
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase text-slate-400">HookParameters</span>
-                <button
-                  type="button"
-                  onClick={() => setHookParams((p) => [...p, { name: '', value: '' }])}
-                  className="flex items-center gap-1 text-[11px] font-mono text-cyan-300 hover:text-cyan-200"
-                >
-                  <Plus className="w-3 h-3" /> Add Param
-                </button>
+                <div className="flex flex-wrap gap-4 text-xs text-slate-300 font-mono">
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={hookOverride}
+                      onChange={(e) => setHookOverride(e.target.checked)}
+                    />
+                    hsfOverride (Allow overwriting slot 0)
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={hookDeleteNs}
+                      onChange={(e) => setHookDeleteNs(e.target.checked)}
+                    />
+                    hsfNSDelete (Clear Namespace state)
+                  </label>
+                </div>
               </div>
 
-              {hookParams.map((hp, idx) => (
-                <div key={idx} className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={hp.name}
-                    onChange={(e) =>
-                      setHookParams((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
-                      )
-                    }
-                    placeholder="Param Name (UTF-8)"
-                    className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
-                  />
-                  <input
-                    type="text"
-                    value={hp.value}
-                    onChange={(e) =>
-                      setHookParams((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, value: e.target.value } : item))
-                      )
-                    }
-                    placeholder="Value (UTF-8 or hex)"
-                    className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setHookParams((prev) => prev.filter((_, i) => i !== idx))}
-                    className="p-1.5 text-slate-500 hover:text-rose-400"
-                    title="Remove parameter"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+              {/* Interactive HookOn Bitmask Builder */}
+              <div className="xl:col-span-6 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono uppercase text-amber-300">
+                    HookOn Trigger Transactions ({hookOnSelected.length} selected)
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-500">Auto-computes inverted Xahau bitmask</span>
                 </div>
-              ))}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[10px]">
+                  {XAHAU_HOOKON_TX_OPTIONS.slice(0, 12).map((opt) => {
+                    const checked = hookOnSelected.includes(opt.txType);
+                    return (
+                      <button
+                        key={opt.txType}
+                        type="button"
+                        onClick={() => toggleHookOnType(opt.txType)}
+                        title={opt.description}
+                        className={`px-2 py-1.5 rounded-lg border text-left truncate transition-colors ${
+                          checked
+                            ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-semibold'
+                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {checked ? '✓ ' : ''}
+                        {opt.txType}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="rounded-lg bg-slate-950/90 border border-slate-800 px-2.5 py-1.5 font-mono text-[10px] text-slate-400 break-all">
+                  <span className="text-amber-300">HookOn:</span> {computedHookOnHex}
+                </div>
+              </div>
             </div>
 
-            <button
-              type="button"
-              disabled={!activeAccount || activeAccount.kind === 'watch-only'}
-              onClick={() =>
-                activeAccount &&
-                void openTxConfirmModal(activeAccount.id, {
-                  kind: 'Invoke',
-                  account: activeAccount.address,
-                  destination: hookDest.trim() || undefined,
-                  blobHex: hookBlobHex.trim() || undefined,
-                  hookParameters: hookParams.filter((p) => p.name.trim().length > 0),
-                })
-              }
-              className="w-full py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/30 disabled:opacity-50"
-            >
-              Preview &amp; Sign Hook `Invoke` Transaction
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={!activeAccount || activeAccount.kind === 'watch-only' || wasmHex.trim().length < 8}
+                onClick={() =>
+                  activeAccount &&
+                  void openTxConfirmModal(activeAccount.id, {
+                    kind: 'SetHook',
+                    account: activeAccount.address,
+                    mode: 'install',
+                    createCodeHex: wasmHex.trim(),
+                    hookOnHex: computedHookOnHex,
+                    hookNamespaceHex: hookNamespace.trim(),
+                    override: hookOverride,
+                    deleteNamespace: hookDeleteNs,
+                  })
+                }
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/60 text-xs font-semibold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Deploy / Update Hook (`SetHook`)
+              </button>
+
+              <button
+                type="button"
+                disabled={!activeAccount || activeAccount.kind === 'watch-only'}
+                onClick={() =>
+                  activeAccount &&
+                  void openTxConfirmModal(activeAccount.id, {
+                    kind: 'SetHook',
+                    account: activeAccount.address,
+                    mode: 'delete',
+                    hookNamespaceHex: hookDeleteNs ? hookNamespace.trim() : undefined,
+                    deleteNamespace: hookDeleteNs,
+                  })
+                }
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs font-mono text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Hook Slot 0
+              </button>
+            </div>
           </div>
 
-          {/* On-Ledger Hook & Namespace State Inspector */}
-          <div className="xl:col-span-6 hud-panel rounded-2xl p-4 space-y-3.5">
-            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Search className="w-4 h-4 text-violet-400" />
-              On-Ledger Hook &amp; Namespace State Inspector
-            </h3>
+          {/* Row 2: Invoke + Hook & Namespace Inspector */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            {/* Invoke Transaction Builder */}
+            <div className="xl:col-span-6 hud-panel rounded-2xl p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                  <Play className="w-4 h-4 text-cyan-400" />
+                  Invoke Xahau Hook (`Invoke`)
+                </h3>
+                <span className="text-[10px] font-mono text-cyan-300">Layer-1 Smart Contract Call</span>
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                  Account r-address
+                  Target Hook Account (Optional r-address)
                 </label>
                 <input
                   type="text"
-                  value={inspectAddr}
-                  onChange={(e) => setInspectAddr(e.target.value)}
-                  placeholder={activeAccount?.address || 'r...'}
-                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-violet-400"
+                  value={hookDest}
+                  onChange={(e) => setHookDest(e.target.value)}
+                  placeholder="r... (leave blank to invoke self)"
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
                 />
               </div>
+
               <div>
                 <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                  Hook Namespace ID (Optional 64-hex)
+                  Optional Hex Blob Payload (`Blob`)
                 </label>
                 <input
                   type="text"
-                  value={inspectNamespace}
-                  onChange={(e) => setInspectNamespace(e.target.value)}
-                  placeholder="Leave blank to list installed Hooks"
-                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-violet-400"
+                  value={hookBlobHex}
+                  onChange={(e) => setHookBlobHex(e.target.value)}
+                  placeholder="Optional uppercase hex payload (e.g. CAFEBABE)"
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
                 />
               </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono uppercase text-slate-400">Hook Parameters</span>
+                  <button
+                    type="button"
+                    onClick={() => setHookParams((p) => [...p, { name: '', value: '' }])}
+                    className="flex items-center gap-1 text-[11px] font-mono text-cyan-300 hover:text-cyan-200"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add Param
+                  </button>
+                </div>
+
+                {hookParams.map((row, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={row.name}
+                      onChange={(e) =>
+                        setHookParams((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                        )
+                      }
+                      placeholder="Param Name (UTF-8)"
+                      className="w-1/3 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
+                    />
+                    <input
+                      type="text"
+                      value={row.value}
+                      onChange={(e) =>
+                        setHookParams((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, value: e.target.value } : item))
+                        )
+                      }
+                      placeholder="Value (UTF-8 or even-length Hex)"
+                      className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setHookParams((prev) => prev.filter((_, i) => i !== idx))}
+                      className="p-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-400 hover:text-rose-300"
+                      title="Remove parameter"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                disabled={!activeAccount || activeAccount.kind === 'watch-only'}
+                onClick={() =>
+                  activeAccount &&
+                  void openTxConfirmModal(activeAccount.id, {
+                    kind: 'Invoke',
+                    account: activeAccount.address,
+                    destination: hookDest.trim() || undefined,
+                    blobHex: hookBlobHex.trim() || undefined,
+                    hookParameters: hookParams.filter((p) => p.name.trim().length > 0),
+                  })
+                }
+                className="w-full py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/60 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/30 disabled:opacity-50"
+              >
+                Preview &amp; Sign `Invoke` Transaction
+              </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Hook & Namespace Live Inspector */}
+            <div className="xl:col-span-6 hud-panel rounded-2xl p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                  <Search className="w-4 h-4 text-emerald-400" />
+                  Inspect Account Hooks &amp; Namespace State
+                </h3>
+                <a
+                  href="https://hooks-builder.xrpl.org/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-300 hover:underline"
+                >
+                  Hooks Builder IDE <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                    Account r-address
+                  </label>
+                  <input
+                    type="text"
+                    value={inspectAddr}
+                    onChange={(e) => setInspectAddr(e.target.value)}
+                    placeholder={activeAccount?.address ?? 'r...'}
+                    className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                    Namespace ID (Optional 64-hex)
+                  </label>
+                  <input
+                    type="text"
+                    value={inspectNamespace}
+                    onChange={(e) => setInspectNamespace(e.target.value)}
+                    placeholder="Leave blank to list installed Hooks"
+                    className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white"
+                  />
+                </div>
+              </div>
+
               <button
                 type="button"
                 disabled={inspectLoading}
                 onClick={() => void handleInspectHooks()}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500/20 border border-violet-400/50 text-xs font-mono text-violet-100 hover:bg-violet-500/30 disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-xs font-mono text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${inspectLoading ? 'animate-spin' : ''}`} />
-                {inspectNamespace.trim() ? 'Query account_namespace' : 'Inspect Installed Hooks'}
+                {inspectLoading ? 'Querying xahaud…' : 'Query Hooks / Namespace RPC'}
               </button>
-              <a
-                href="https://hooks-builder.xrpl.org/"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300 hover:text-cyan-300"
-              >
-                Hooks Builder IDE <ExternalLink className="w-3 h-3" />
-              </a>
+
+              {inspectError && (
+                <div className="rounded-lg bg-rose-500/15 border border-rose-400/40 px-3 py-2 text-xs font-mono text-rose-200">
+                  {inspectError}
+                </div>
+              )}
+
+              {inspectResult && (
+                <pre className="rounded-xl bg-slate-950 border border-slate-800 p-3 text-[11px] font-mono text-cyan-200 overflow-auto max-h-72">
+                  {inspectResult}
+                </pre>
+              )}
             </div>
-
-            {inspectError && (
-              <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs font-mono text-rose-300">
-                {inspectError}
-              </div>
-            )}
-
-            <pre className="rounded-xl bg-slate-950/90 border border-slate-800 p-3 text-[11px] font-mono text-cyan-200 max-h-72 overflow-auto">
-              {inspectResult ??
-                '// Click "Inspect Installed Hooks" to query Hook objects, HookNamespaces, and Reward fields live from xahaud.'}
-            </pre>
           </div>
         </div>
       )}
 
-      {/* TAB 3: GOVERNANCE & UNL REPORT */}
+      {/* TAB 3: SCHEDULED CRONSET (XLS-75) */}
+      {subTab === 'cron' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div className="xl:col-span-7 hud-panel rounded-2xl p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Timer className="w-4 h-4 text-violet-400" />
+                Scheduled Layer-1 Cron (`CronSet` / XLS-75)
+              </h3>
+              <span className="px-2 py-0.5 rounded bg-violet-500/15 border border-violet-400/40 font-mono text-[10px] text-violet-200">
+                ON-LEDGER AUTOMATION
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Xahau&apos;s XLS-75 <code className="text-violet-300">CronSet</code> amendment lets accounts schedule
+              autonomous on-ledger <code className="text-violet-300">Cron</code> transactions that fire automatically at
+              your chosen interval—ideal for triggering recurring Hook logic without external off-chain keepers!
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                  Start In (Minutes)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="43200"
+                  value={cronStartDelayMin}
+                  onChange={(e) => setCronStartDelayMin(e.target.value)}
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-violet-400"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                  Repeat Count (1–256)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="256"
+                  value={cronRepeatCount}
+                  onChange={(e) => setCronRepeatCount(e.target.value)}
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-violet-400"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                  Delay Interval (Seconds)
+                </label>
+                <input
+                  type="number"
+                  min="10"
+                  value={cronDelaySeconds}
+                  onChange={(e) => setCronDelaySeconds(e.target.value)}
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-violet-400"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={!activeAccount || activeAccount.kind === 'watch-only'}
+                onClick={() => {
+                  if (!activeAccount) return;
+                  const delayMin = Math.max(1, Number(cronStartDelayMin) || 5);
+                  void openTxConfirmModal(activeAccount.id, {
+                    kind: 'CronSet',
+                    account: activeAccount.address,
+                    mode: 'schedule',
+                    startTimeUnixMs: Date.now() + delayMin * 60_000,
+                    repeatCount: Math.max(1, Math.min(256, Math.round(Number(cronRepeatCount) || 1))),
+                    delaySeconds: Math.max(1, Math.round(Number(cronDelaySeconds) || 60)),
+                  });
+                }}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-500/20 border border-violet-400/60 text-xs font-semibold text-violet-100 hover:bg-violet-500/30 disabled:opacity-50"
+              >
+                <Timer className="w-4 h-4 text-violet-300" />
+                Schedule Cron (`CronSet`)
+              </button>
+
+              <button
+                type="button"
+                disabled={!activeAccount || activeAccount.kind === 'watch-only'}
+                onClick={() =>
+                  activeAccount &&
+                  void openTxConfirmModal(activeAccount.id, {
+                    kind: 'CronSet',
+                    account: activeAccount.address,
+                    mode: 'cancel',
+                  })
+                }
+                className="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-slate-300 hover:border-rose-400/50 hover:text-rose-200 disabled:opacity-50"
+              >
+                Cancel Active Cron (`tfCronUnset`)
+              </button>
+            </div>
+          </div>
+
+          <div className="xl:col-span-5 hud-panel rounded-2xl p-4 space-y-3 text-xs text-slate-300">
+            <h4 className="font-mono text-xs uppercase tracking-wider text-violet-300">
+              How XLS-75 Cron + Hooks Work Together
+            </h4>
+            <ul className="space-y-2 list-disc list-inside text-slate-400 leading-relaxed">
+              <li>
+                Enable <code className="text-amber-300">Cron</code> in your Hook&apos;s{' '}
+                <code className="text-amber-300">HookOn</code> bitmask (in the SetHook tab) so your Hook wakes up on
+                each scheduled tick.
+              </li>
+              <li>
+                Each account can hold one active <code className="text-violet-300">Cron</code> ledger object (costs 1
+                owner reserve = 0.2 XAH until completed or cancelled).
+              </li>
+              <li>
+                When consensus reaches <code className="text-cyan-300">StartTime</code>, validators deterministically
+                execute a pseudo-transaction <code className="text-violet-300">Cron</code> with zero external bot
+                infrastructure.
+              </li>
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: STRUCTURED GOVERNANCE & UNL REPORT */}
       {subTab === 'governance' && (
         <div className="hud-panel rounded-2xl p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                <Landmark className="w-4 h-4 text-emerald-400" />
-                Xahau Governance Game &amp; Live `unl_report`
+                <Landmark className="w-4 h-4 text-amber-400" />
+                Xahau Governance Game &amp; Live UNLReport Seats
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Query the connected <code className="text-emerald-300">xahaud</code> node for live active UNL
-                validator reports, governance seats, and network consensus parameters.
+                Queries <code className="text-emerald-300">unl_report</code> and{' '}
+                <code className="text-cyan-300">server_info</code> directly from your connected{' '}
+                <code className="text-amber-300">xahaud</code> node.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={govLoading}
-              onClick={() => void handleFetchGovernance()}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-xs font-mono text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${govLoading ? 'animate-spin' : ''}`} />
-              Poll Live Governance / UNL Report
-            </button>
+            <div className="flex items-center gap-2">
+              {govReport && (
+                <button
+                  type="button"
+                  onClick={() => setShowRawGovJson((v) => !v)}
+                  className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-slate-300 hover:text-white"
+                >
+                  {showRawGovJson ? 'Hide Raw JSON' : 'Show Raw JSON'}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={govLoading}
+                onClick={() => void handleFetchGovernance()}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-xs font-mono text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${govLoading ? 'animate-spin' : ''}`} />
+                {govLoading ? 'Fetching…' : 'Load Live Governance & UNL Report'}
+              </button>
+            </div>
           </div>
 
           {govError && (
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs font-mono text-amber-200">
+            <div className="rounded-lg bg-rose-500/15 border border-rose-400/40 px-3 py-2 text-xs font-mono text-rose-200">
               {govError}
             </div>
           )}
 
-          <pre className="rounded-xl bg-slate-950/90 border border-slate-800 p-4 text-[11px] font-mono text-emerald-200 max-h-96 overflow-auto">
-            {govReport
-              ? JSON.stringify(govReport, null, 2)
-              : '// Click "Poll Live Governance / UNL Report" to inspect active Xahau UNLReport validators and ledger governance parameters.'}
-          </pre>
+          {govSummary ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 font-mono text-xs">
+                <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-3">
+                  <div className="text-[10px] text-slate-500 uppercase">Network ID</div>
+                  <div className="text-amber-300 font-bold mt-1">{govSummary.networkId ?? '21337'}</div>
+                </div>
+                <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-3">
+                  <div className="text-[10px] text-slate-500 uppercase">UNL Quorum</div>
+                  <div className="text-emerald-300 font-bold mt-1">{govSummary.validationQuorum ?? '—'}</div>
+                </div>
+                <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-3">
+                  <div className="text-[10px] text-slate-500 uppercase">Active Seats</div>
+                  <div className="text-cyan-300 font-bold mt-1">{govSummary.activeValidators.length}</div>
+                </div>
+                <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-3">
+                  <div className="text-[10px] text-slate-500 uppercase">Validated Ledger</div>
+                  <div className="text-white font-bold mt-1">
+                    {govSummary.ledgerSeq ? `#${govSummary.ledgerSeq.toLocaleString()}` : '—'}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-3">
+                  <div className="text-[10px] text-slate-500 uppercase">Base Reserve</div>
+                  <div className="text-white font-bold mt-1">
+                    {govSummary.reserveBaseXah !== null ? `${govSummary.reserveBaseXah} XAH` : '1 XAH'}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-3">
+                  <div className="text-[10px] text-slate-500 uppercase">Owner Reserve</div>
+                  <div className="text-white font-bold mt-1">
+                    {govSummary.reserveIncXah !== null ? `${govSummary.reserveIncXah} XAH` : '0.2 XAH'}
+                  </div>
+                </div>
+              </div>
+
+              {govSummary.activeValidators.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-[10px] font-mono uppercase text-emerald-300 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Active UNLReport Governance Validators ({govSummary.activeValidators.length})
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-[11px]">
+                    {govSummary.activeValidators.map((seat, idx) => (
+                      <div
+                        key={`${seat.account}-${idx}`}
+                        className="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5 space-y-1 hover:border-amber-400/40"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] text-amber-300 font-bold">SEAT #{idx + 1}</span>
+                          {seat.account && (
+                            <button
+                              type="button"
+                              onClick={() => void inspectQuery(seat.account)}
+                              className="text-cyan-300 hover:underline text-[10px]"
+                            >
+                              {shortenAddress(seat.account, 8, 5)}
+                            </button>
+                          )}
+                        </div>
+                        {seat.publicKey && (
+                          <div className="text-[10px] text-slate-500 truncate" title={seat.publicKey}>
+                            Key: {seat.publicKey}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {showRawGovJson && (
+                <pre className="rounded-xl bg-slate-950 border border-slate-800 p-3 text-[11px] font-mono text-emerald-200 overflow-auto max-h-80">
+                  {JSON.stringify(govReport, null, 2)}
+                </pre>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-6 text-center text-xs font-mono text-slate-500">
+              Click &ldquo;Load Live Governance &amp; UNL Report&rdquo; to inspect Xahau&apos;s on-ledger validator seats,
+              reserve schedule, and build parameters.
+            </div>
+          )}
         </div>
       )}
     </div>

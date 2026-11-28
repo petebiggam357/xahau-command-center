@@ -1,7 +1,7 @@
 {
   "name": "xahau-command-center",
   "productName": "XAHAU Command Center",
-  "version": "0.0.1-alpha",
+  "version": "0.0.2-alpha",
   "description": "Cross-platform real-time Xahau Network Command Center, visual telemetry engine, Hooks/URIToken/Rewards studio, token/validator explorer, and self-hosted xahaud node operations console.",
   "main": "dist-electron/main.js",
   "author": "XAHAU Command Center Contributors",

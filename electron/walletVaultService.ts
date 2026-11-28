@@ -1220,6 +1220,141 @@ export function buildXrplTransactionFromIntent(intent: WalletTxIntent): {
         ],
       };
     }
+
+    case 'SetHook': {
+      if (intent.mode === 'delete') {
+        const flags = 1 | (intent.deleteNamespace ? 2 : 0); // hsfOverride (1) | optional hsfNSDelete (2)
+        const hookObj: Record<string, unknown> = {
+          CreateCode: '',
+          Flags: flags,
+        };
+        if (intent.hookNamespaceHex?.trim()) {
+          const ns = intent.hookNamespaceHex.trim().toUpperCase();
+          if (!/^[0-9A-F]{64}$/.test(ns)) {
+            throw new Error('HookNamespace must be a 64-character hex string');
+          }
+          hookObj.HookNamespace = ns;
+        }
+        return {
+          tx: {
+            TransactionType: 'SetHook',
+            Account: intent.account,
+            Hooks: [{ Hook: hookObj }],
+          },
+          summaryLines: [
+            { label: 'Action', value: 'Delete Installed Hook Slot 0 (`SetHook`)' },
+            { label: 'Account', value: intent.account },
+            { label: 'Flags', value: intent.deleteNamespace ? 'hsfOverride + hsfNSDelete' : 'hsfOverride (1)' },
+          ],
+        };
+      }
+
+      const wasmHex = (intent.createCodeHex ?? '').trim().replace(/^0x/i, '').toUpperCase();
+      if (!wasmHex || wasmHex.length < 8 || wasmHex.length % 2 !== 0 || !/^[0-9A-F]+$/.test(wasmHex)) {
+        throw new Error('CreateCode must be a valid even-length hex-encoded WebAssembly (.wasm) binary');
+      }
+      const hookOnHex = (intent.hookOnHex ?? 'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF7FFFFFFFFFFFFFFFFFFFFFFFF')
+        .trim()
+        .replace(/^0x/i, '')
+        .toUpperCase();
+      if (!/^[0-9A-F]{64}$/.test(hookOnHex)) {
+        throw new Error('HookOn must be a 64-character hex bitmask');
+      }
+      const hookNamespaceHex = (intent.hookNamespaceHex ?? '0'.repeat(64))
+        .trim()
+        .replace(/^0x/i, '')
+        .toUpperCase();
+      if (!/^[0-9A-F]{64}$/.test(hookNamespaceHex)) {
+        throw new Error('HookNamespace must be a 64-character hex string');
+      }
+
+      const flags = (intent.override !== false ? 1 : 0) | (intent.deleteNamespace ? 2 : 0);
+      const hookEntry: Record<string, unknown> = {
+        CreateCode: wasmHex,
+        HookOn: hookOnHex,
+        HookNamespace: hookNamespaceHex,
+        HookApiVersion: 0,
+        ...(flags > 0 ? { Flags: flags } : {}),
+      };
+
+      if (intent.hookParameters && intent.hookParameters.length > 0) {
+        const params = intent.hookParameters
+          .filter((p) => p.name.trim().length > 0)
+          .map((p) => ({
+            HookParameter: {
+              HookParameterName: utf8ToHex(p.name.trim()),
+              HookParameterValue:
+                /^[0-9A-Fa-f]+$/.test(p.value.trim()) && p.value.trim().length % 2 === 0
+                  ? p.value.trim().toUpperCase()
+                  : utf8ToHex(p.value.trim()),
+            },
+          }));
+        if (params.length > 0) {
+          hookEntry.HookParameters = params;
+        }
+      }
+
+      const hookHashPreview = crypto
+        .createHash('sha512')
+        .update(Buffer.from(wasmHex, 'hex'))
+        .digest('hex')
+        .slice(0, 64)
+        .toUpperCase();
+
+      return {
+        tx: {
+          TransactionType: 'SetHook',
+          Account: intent.account,
+          Hooks: [{ Hook: hookEntry }],
+        },
+        summaryLines: [
+          { label: 'Action', value: 'Deploy / Update Layer-1 Hook (`SetHook`)' },
+          { label: 'WASM Size', value: `${(wasmHex.length / 2).toLocaleString()} bytes` },
+          { label: 'HookHash (SHA-512Half)', value: `${hookHashPreview.slice(0, 16)}…` },
+          { label: 'Namespace', value: `${hookNamespaceHex.slice(0, 16)}…` },
+          { label: 'Override Flag', value: flags & 1 ? 'hsfOverride ON' : 'Create Only' },
+        ],
+      };
+    }
+
+    case 'CronSet': {
+      if (intent.mode === 'cancel') {
+        return {
+          tx: {
+            TransactionType: 'CronSet',
+            Account: intent.account,
+            Flags: 1, // tfCronUnset
+          },
+          summaryLines: [
+            { label: 'Action', value: 'Cancel Scheduled Cron (`CronSet` / `tfCronUnset`)' },
+            { label: 'Account', value: intent.account },
+          ],
+        };
+      }
+
+      const startMs = Number(intent.startTimeUnixMs);
+      if (!Number.isFinite(startMs) || startMs <= Date.now() - 60_000) {
+        throw new Error('CronSet StartTime must be a valid future timestamp');
+      }
+      const repeatCount = Math.max(1, Math.min(256, Math.round(Number(intent.repeatCount ?? 1))));
+      const delaySeconds = Math.max(1, Math.round(Number(intent.delaySeconds ?? 60)));
+
+      return {
+        tx: {
+          TransactionType: 'CronSet',
+          Account: intent.account,
+          StartTime: unixMsToRippleTime(startMs),
+          RepeatCount: repeatCount,
+          DelaySeconds: delaySeconds,
+        },
+        summaryLines: [
+          { label: 'Action', value: 'Schedule Layer-1 Cron (`CronSet` / XLS-75)' },
+          { label: 'First Run', value: new Date(startMs).toLocaleString() },
+          { label: 'Repeat Count', value: `${repeatCount} execution(s)` },
+          { label: 'Delay Interval', value: `${delaySeconds.toLocaleString()} seconds` },
+        ],
+      };
+    }
   }
 }
 

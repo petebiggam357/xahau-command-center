@@ -48,6 +48,7 @@ import {
   buildAccountSecurityAuditMarkdown,
   buildEscrowVestingSchedule,
 } from '../shared/v023Utils';
+import { computeBalanceRewardStatus } from '../shared/xahauUtils';
 import {
   validatePaymentChannelCreate,
   validateRegularKeyRotation,
@@ -149,8 +150,8 @@ export const WalletDeck: React.FC = () => {
   const [payDestTag, setPayDestTag] = useState('');
   const [payMemo, setPayMemo] = useState('');
 
-  const [tlCurrency, setTlCurrency] = useState('RLUSD');
-  const [tlIssuer, setTlIssuer] = useState('rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De');
+  const [tlCurrency, setTlCurrency] = useState('EVR');
+  const [tlIssuer, setTlIssuer] = useState('rEvernodee8dJLaFsujS6q1EiXvZYmHXr8');
   const [tlLimit, setTlLimit] = useState('1000000');
 
   // 2) Pro DEX, Smart Pathfinding & Balance Rewards
@@ -253,6 +254,22 @@ export const WalletDeck: React.FC = () => {
   const quantumReport = useMemo(
     () => (walletPortfolio ? assessQuantumExposure(walletPortfolio) : null),
     [walletPortfolio]
+  );
+
+  const ledgers = useCommandStore((s) => s.ledgers);
+  const rewardStatus = useMemo(
+    () =>
+      walletPortfolio
+        ? computeBalanceRewardStatus({
+            balanceXah: walletPortfolio.totalXrp,
+            rewardLgrFirst: walletPortfolio.rewardLgrFirst,
+            rewardTime: walletPortfolio.rewardTime,
+            rewardAccumulator: walletPortfolio.rewardAccumulator,
+            currentLedgerIndex: ledgers[0]?.ledgerIndex,
+            nowUnixMs: nowTick,
+          })
+        : null,
+    [walletPortfolio, ledgers, nowTick]
   );
 
   const combinedVaultXrp = useMemo(() => {
@@ -1215,6 +1232,32 @@ export const WalletDeck: React.FC = () => {
                           }`}
                         >
                           PQ: {quantumReport.pubKeyExposed ? 'PUBKEY EXPOSED' : 'SHIELDED'} ({quantumReport.score}/100)
+                        </button>
+                      )}
+                      {rewardStatus && (
+                        <button
+                          type="button"
+                          disabled={!isCustodial && activeAccount.kind !== 'hardware-ledger'}
+                          onClick={() =>
+                            void openTxConfirmModal(activeAccount.id, {
+                              kind: 'ClaimReward',
+                              account: activeAccount.address,
+                            })
+                          }
+                          title={
+                            rewardStatus.enrolled
+                              ? `Est. Claimable: +${rewardStatus.estimatedClaimableXah} XAH • Click to submit ClaimReward`
+                              : 'Click to opt into Xahau ~4% APY native Balance Rewards (ClaimReward)'
+                          }
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono border transition-colors ${
+                            rewardStatus.eligibleNow
+                              ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200 font-bold hover:bg-emerald-500/30'
+                              : rewardStatus.enrolled
+                                ? 'bg-amber-500/15 border-amber-400/40 text-amber-200 hover:bg-amber-500/25'
+                                : 'bg-slate-900 border-amber-400/35 text-amber-300 hover:bg-amber-500/15'
+                          }`}
+                        >
+                          4% APY: {rewardStatus.eligibleNow ? `CLAIM NOW (+${rewardStatus.estimatedClaimableXah.toFixed(2)} XAH)` : rewardStatus.countdownLabel}
                         </button>
                       )}
                     </div>

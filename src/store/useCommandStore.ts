@@ -72,15 +72,21 @@ function applyThemeToDom(theme: HudThemeId): void {
 function loadHudTheme(): HudThemeId {
   try {
     const raw = localStorage.getItem(HUD_THEME_KEY) as HudThemeId | null;
-    if (raw === 'cyber-cyan' || raw === 'emerald-matrix' || raw === 'solar-amber' || raw === 'midnight-contrast') {
+    if (
+      raw === 'xahau-gold' ||
+      raw === 'cyber-cyan' ||
+      raw === 'emerald-matrix' ||
+      raw === 'solar-amber' ||
+      raw === 'midnight-contrast'
+    ) {
       applyThemeToDom(raw);
       return raw;
     }
   } catch {
     // ignore
   }
-  applyThemeToDom('cyber-cyan');
-  return 'cyber-cyan';
+  applyThemeToDom('xahau-gold');
+  return 'xahau-gold';
 }
 
 function loadPriceAlerts(): PriceAlertRule[] {

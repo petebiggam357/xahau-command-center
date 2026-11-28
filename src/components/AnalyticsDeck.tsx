@@ -286,7 +286,7 @@ export const AnalyticsDeck: React.FC = () => {
               <span className="text-slate-400 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
                 Installed Release:{' '}
-                <strong className="text-white">v{trayState?.currentVersion ?? '0.0.1-alpha'}</strong>
+                <strong className="text-white">v{trayState?.currentVersion ?? '0.0.2-alpha'}</strong>
               </span>
               <div className="flex items-center gap-1.5">
                 <button
@@ -475,13 +475,14 @@ export const AnalyticsDeck: React.FC = () => {
             </h3>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-[11px]">
             {(
               [
+                { id: 'xahau-gold', label: 'Xahau Gold' },
                 { id: 'cyber-cyan', label: 'Cyber Cyan' },
                 { id: 'emerald-matrix', label: 'Emerald Matrix' },
                 { id: 'solar-amber', label: 'Solar Amber' },
-                { id: 'midnight-contrast', label: 'Midnight High-Contrast' },
+                { id: 'midnight-contrast', label: 'Midnight HC' },
               ] as Array<{ id: HudThemeId; label: string }>
             ).map((t) => (
               <button
@@ -490,7 +491,7 @@ export const AnalyticsDeck: React.FC = () => {
                 onClick={() => setHudTheme(t.id)}
                 className={`px-2.5 py-2 rounded-lg border text-center transition-colors ${
                   hudTheme === t.id
-                    ? 'bg-cyan-500/20 border-cyan-400/60 text-white'
+                    ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-semibold'
                     : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
                 }`}
               >

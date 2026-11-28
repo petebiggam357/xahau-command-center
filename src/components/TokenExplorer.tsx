@@ -484,7 +484,7 @@ export const TokenExplorer: React.FC = () => {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search ANY ledger token (RIP, RLUSD), rIssuer, or RIP:rIssuer…"
+                placeholder="Search ANY Xahau token (EVR, USD), rIssuer, or EVR:rIssuer…"
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-400"
               />
             </div>
@@ -746,7 +746,22 @@ export const TokenExplorer: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 font-mono text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
+                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2">
+                      <div className="text-[10px] text-slate-400">On-Ledger Price</div>
+                      <div className="text-amber-300 font-semibold tabular-nums">
+                        {tokenOnLedgerReport.midPriceUsd !== null && tokenOnLedgerReport.midPriceUsd !== undefined
+                          ? `$${tokenOnLedgerReport.midPriceUsd < 0.01 ? tokenOnLedgerReport.midPriceUsd.toFixed(5) : tokenOnLedgerReport.midPriceUsd.toFixed(4)}`
+                          : tokenOnLedgerReport.midPriceXah
+                            ? `${tokenOnLedgerReport.midPriceXah.toPrecision(4)} XAH`
+                            : '—'}
+                      </div>
+                      {tokenOnLedgerReport.midPriceXah !== null && tokenOnLedgerReport.midPriceXah !== undefined && (
+                        <div className="text-[9px] text-slate-500 tabular-nums">
+                          {tokenOnLedgerReport.midPriceXah.toPrecision(4)} XAH
+                        </div>
+                      )}
+                    </div>
                     <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2">
                       <div className="text-[10px] text-slate-400">Best Bid</div>
                       <div className="text-emerald-300 font-semibold tabular-nums">

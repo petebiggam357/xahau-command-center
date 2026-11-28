@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.0.2-alpha] — 2026-11-28
+
+### Added — Native Xahau Smart Contracts, Live Rewards Countdown, Manifest Validators & Xahau Gold Theme
+- **Full Layer-1 Hooks Lifecycle (`SetHook`, `CronSet`, Hook Execution Tracer):**
+  - **WebAssembly Hook Deployer & Deleter (`SetHook`):** Load any compiled `.wasm` file directly in **Hooks & Rewards Studio**, compute its SHA-512Half `HookHash` preview, visually select trigger transaction types via the auto-computed inverted **256-bit `HookOn` Bitmask Builder** (correctly handling non-inverted `ttINVOKE` bit 99), configure `HookNamespace`, `hsfOverride`, and `hsfNSDelete`, or delete Hook slot 0 in one click.
+  - **Scheduled Layer-1 Cron (`CronSet` / XLS-75):** Schedule repeating autonomous on-ledger `Cron` ticks (`StartTime`, `RepeatCount`, `DelaySeconds`) or cancel active Crons (`tfCronUnset`).
+  - **Deep Inspector Hook Execution & `EmitDetails` Tracer:** Inspecting any Hook-triggered or Hook-emitted transaction automatically decodes `meta.HookExecutions` (`ACCEPT`/`ROLLBACK`, decoded UTF-8 `HookReturnString`, instruction count, emit count, state deltas) and `EmitDetails` with clickable `EmitParentTxnID` hopping.
+  - **Structured Governance & `UNLReport` Viewer:** Renders live `unl_report` + `server_info` metrics and clickable Active Validator Seat cards alongside an optional Raw JSON toggle.
+- **Live 30-Day Balance Rewards Countdown & Claimable XAH Calculator:**
+  - Calculates exact 30-day (`2,592,000s`) reward cycle progress, `Claim Ready NOW` / `Xd Yh Zm left` countdown, last/next claim dates, and estimated claimable XAH directly from `RewardLgrFirst`, `RewardTime`, and `RewardAccumulator`.
+  - Adds a live clickable **4% APY Status Pill** directly in the Wallets & DeFi account header.
+- **Manifest-Verified Xahau Validators & Live On-Ledger Token USD Pricing:**
+  - Decodes base64 binary validator manifests from `vl.xahau.org` / `vl.xahau-test.net` via `xahau-binary-codec` to display real verified operator domains and manifest sequence numbers in **Validator Constellation**.
+  - Computes live on-ledger `XAH` mid-prices, bid/ask spreads, and live `USD` valuations (`book_offers` × `XAH/USD` spot) for any Xahau token in **Tokens & DEX Explorer**.
+- **Genuine Xahau Academy & Native 60fps Protocol Animations:**
+  - Rewrote all 12 built-in lessons, 24-term searchable Glossary, and 12 official Xahau links to cover Xahau NetworkID (`21337`/`21338`), Reserves (`1 XAH` / `0.2 XAH`), Balance Rewards, Layer-1 Hooks, XLS-75 `CronSet`, XLS-35 URITokens, XLS-55 Remit, Governance Game, and self-hosted `xahaud` nodes.
+  - Replaced XRPL-only AMM/Vault animations with interactive 60fps Xahau scenes for **Layer-1 Hooks Lifecycle (`accept()` / `rollback()` / `emit()`)** and **Native ~4% APY Balance Rewards Accumulator**.
+- **Signature "Xahau Gold" Default HUD Theme:**
+  - Introduced **Xahau Gold** (`xahau-gold`) as the default cockpit theme (with Cyber Cyan, Emerald Matrix, Solar Amber, and Midnight High-Contrast selectable in **Analytics & Settings**).
+
+---
+
 ## [0.0.1-alpha] — 2026-11-28
 
 ### Added — Initial XAHAU Command Center Alpha Release

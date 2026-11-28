@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { BellPlus, BookPlus, Code2, ExternalLink, Loader2, MessageSquareText, Send, Share2, X } from 'lucide-react';
+import { BellPlus, BookPlus, Code2, Cpu, ExternalLink, Loader2, MessageSquareText, Send, Share2, X } from 'lucide-react';
 import { decodeXrplMemos, resolveAddressLabel } from '../shared/betaUtils';
 import { buildAccountFlowGraph } from '../shared/v024Utils';
 import { buildExternalExplorerUrls } from '../shared/v027Utils';
+import { decodeHookExecutions } from '../shared/xahauUtils';
 import { formatCompactNumber, shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 
@@ -24,6 +25,11 @@ export const InspectorDrawer: React.FC = () => {
 
   const decodedMemos = useMemo(
     () => (inspectorResult?.kind === 'transaction' ? decodeXrplMemos(inspectorResult.raw) : []),
+    [inspectorResult]
+  );
+
+  const hookTrace = useMemo(
+    () => (inspectorResult?.kind === 'transaction' ? decodeHookExecutions(inspectorResult.raw) : null),
     [inspectorResult]
   );
 
@@ -196,6 +202,94 @@ export const InspectorDrawer: React.FC = () => {
                       }`}
                     >
                       {item.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {hookTrace && (hookTrace.executions.length > 0 || hookTrace.emitDetails) && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-amber-300">
+                  <Cpu className="w-3.5 h-3.5" />
+                  Xahau Layer-1 Hook Execution Trace ({hookTrace.executions.length})
+                </div>
+
+                {hookTrace.emitDetails && (
+                  <div className="rounded-xl bg-violet-500/10 border border-violet-400/35 p-2.5 font-mono text-xs space-y-1">
+                    <div className="text-[10px] uppercase text-violet-300 font-semibold">
+                      Emitted Transaction (`EmitDetails`)
+                    </div>
+                    {hookTrace.emitDetails.emitParentTxnId && (
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-slate-400">Parent Tx:</span>
+                        <button
+                          type="button"
+                          onClick={() => void inspectQuery(hookTrace.emitDetails!.emitParentTxnId!)}
+                          className="text-cyan-300 hover:underline truncate max-w-[260px]"
+                        >
+                          {shortenAddress(hookTrace.emitDetails.emitParentTxnId, 12, 8)}
+                        </button>
+                      </div>
+                    )}
+                    {hookTrace.emitDetails.emitHookHash && (
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-slate-400">Emitting Hook:</span>
+                        <span className="text-slate-200 truncate max-w-[260px]">
+                          {shortenAddress(hookTrace.emitDetails.emitHookHash, 10, 8)}
+                        </span>
+                      </div>
+                    )}
+                    {hookTrace.emitDetails.emitBurden && (
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-slate-400">Emit Burden:</span>
+                        <span className="text-amber-300">{hookTrace.emitDetails.emitBurden}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {hookTrace.executions.map((exec, idx) => (
+                  <div
+                    key={`${exec.hookHash}-${idx}`}
+                    className={`rounded-xl border p-2.5 font-mono text-xs space-y-1 ${
+                      exec.resultLabel === 'ACCEPT'
+                        ? 'bg-emerald-500/10 border-emerald-400/35'
+                        : exec.resultLabel === 'ROLLBACK'
+                          ? 'bg-rose-500/10 border-rose-400/35'
+                          : 'bg-amber-500/10 border-amber-400/35'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          exec.resultLabel === 'ACCEPT'
+                            ? 'bg-emerald-500/20 text-emerald-200'
+                            : exec.resultLabel === 'ROLLBACK'
+                              ? 'bg-rose-500/20 text-rose-200'
+                              : 'bg-amber-500/20 text-amber-200'
+                        }`}
+                      >
+                        {exec.resultLabel} (Result {exec.resultCode} • Code {exec.returnCode})
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        {exec.instructionCount} instr • {exec.emitCount} emit • {exec.stateChangeCount} state Δ
+                      </span>
+                    </div>
+                    {exec.returnString && (
+                      <div className="text-slate-100 break-words">
+                        Return: &ldquo;{exec.returnString}&rdquo;
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                      <button
+                        type="button"
+                        onClick={() => exec.hookAccount && void inspectQuery(exec.hookAccount)}
+                        className="text-cyan-300 hover:underline"
+                      >
+                        Hook Account: {shortenAddress(exec.hookAccount, 8, 5)}
+                      </button>
+                      <span title={exec.hookHash}>Hash: {shortenAddress(exec.hookHash, 8, 6)}</span>
                     </div>
                   </div>
                 ))}

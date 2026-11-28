@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
-  ArrowLeftRight,
+  Award,
+  Code2,
   Cpu,
-  Landmark,
   Pause,
   Play,
   RotateCcw,
@@ -11,7 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
-type ExplainerSceneId = 'consensus' | 'fees' | 'clob-amm' | 'vault-lending' | 'docker-node' | 'quantum';
+type ExplainerSceneId = 'consensus' | 'fees' | 'hooks-lifecycle' | 'balance-rewards' | 'docker-node' | 'quantum';
 
 interface ExplainerMeta {
   id: ExplainerSceneId;
@@ -25,15 +25,15 @@ interface ExplainerMeta {
 export const INTERACTIVE_EXPLAINERS: ExplainerMeta[] = [
   {
     id: 'consensus',
-    title: 'Consensus & 80% UNL Quorum',
+    title: 'Xahau Consensus & 80% UNL Quorum',
     badge: '~3.5s Finality',
     icon: ShieldCheck,
     summary:
       'Watch how independent Xahau UNL validators exchange transaction sets and converge to an 80% supermajority in ~3.5 seconds with zero Proof-of-Work mining.',
     keyPoints: [
-      'OPEN: Transactions enter the open ledger and propagate across P2P nodes.',
+      'OPEN: Transactions (stamped with NetworkID 21337/21338) enter the open ledger and propagate across P2P nodes.',
       'ESTABLISH: Validators compare candidate transaction sets over 2–3 fast rounds.',
-      '80% QUORUM → VALIDATED: Once ≥80% of trusted UNL validators sign the identical ledger hash, the block is irreversibly final.',
+      '80% QUORUM → VALIDATED: Once ≥80% of trusted UNL validators sign the identical ledger hash, the ledger is irreversibly final.',
     ],
   },
   {
@@ -42,50 +42,50 @@ export const INTERACTIVE_EXPLAINERS: ExplainerMeta[] = [
     badge: 'Spam Defense',
     icon: Activity,
     summary:
-      'Drag the Load Multiplier slider (or click "Try 945x Spike") to watch how Xahau protects the network from spam via dynamic open-ledger fee auctions—while still keeping costs under 2¢.',
+      'Drag the Load Multiplier slider (or click "Try 945x Spike") to watch how Xahau protects the network from spam via dynamic open-ledger fee auctions—while still keeping costs tiny.',
     keyPoints: [
       'Normal base fee is 10 drops (0.00001 XAH). Every drop paid is permanently burned.',
-      'When transactions exceed the expected ledger size, overflow queues up and the open-ledger fee escalates automatically.',
-      'Even a 945x spike (9,450 drops = 0.00945 XAH) costs less than 2 cents and drops back to 10d once traffic clears.',
+      'When transactions exceed expected ledger capacity, overflow queues up and the open-ledger fee escalates automatically.',
+      'Once spam subsides, fees immediately return to 10 drops without permanent fee bloat.',
     ],
   },
   {
-    id: 'clob-amm',
-    title: 'CLOB DEX + XLS-30 AMM Auto-Bridging',
-    badge: 'Hybrid Liquidity',
-    icon: ArrowLeftRight,
+    id: 'hooks-lifecycle',
+    title: 'Layer-1 WebAssembly Hooks Lifecycle',
+    badge: 'WASM L1',
+    icon: Code2,
     summary:
-      'See how Xahau natively splits a single swap across both the Central Limit Order Book (CLOB) and the XLS-30 Constant-Product AMM (x·y=k) to deliver the best execution price.',
+      'Switch between ACCEPT, ROLLBACK, and ACCEPT + EMIT to watch a Xahau WebAssembly Hook intercept a transaction inside consensus, update HookState, or emit an autonomous child transaction.',
     keyPoints: [
-      'XRPL evaluates both CLOB limit offers and AMM pool quotes simultaneously inside consensus.',
-      'Whichever venue offers the better marginal rate gets filled first—eliminating fragmented liquidity.',
-      'No smart-contract approvals, no MEV sandwich bots, and atomic all-or-nothing settlement.',
+      'A 256-bit HookOn bitmask selects exactly which transactions wake up your Hook (Payment, Invoke, Remit, Cron, etc.).',
+      'Hooks run deterministically in xahaud: accept() lets the tx settle, while rollback() rejects it atomically before balances change.',
+      'emit() schedules a brand-new on-ledger child transaction (with EmitDetails & EmitParentTxnID) executed automatically by validators.',
     ],
   },
   {
-    id: 'vault-lending',
-    title: 'XLS-65 Vaults & XLS-66 First-Loss Cover',
-    badge: 'Native Credit',
-    icon: Landmark,
+    id: 'balance-rewards',
+    title: 'Native ~4% APY Balance Rewards',
+    badge: 'Zero Lockup',
+    icon: Award,
     summary:
-      'Trigger a Borrower Default Shock to watch the XLS-66 Loss Waterfall slash the Loan Broker’s First-Loss Cover shield before regular XLS-65 Vault depositors lose any principal.',
+      'Watch how Xahau’s on-ledger RewardAccumulator measures your time-weighted average XAH balance across the 30-day cycle and mints rewards via ClaimReward with zero staking lockup.',
     keyPoints: [
-      'Depositors supply one asset (e.g. RLUSD or XAH) into an XLS-65 Single Asset Vault and receive XLS-33 MPT Vault Shares.',
-      'Loan Brokers underwrite fixed-term loans and post on-ledger First-Loss Cover with skin in the game.',
-      'If a borrower defaults, the protocol automatically absorbs losses from Broker Cover first.',
+      'Your first ClaimReward opts your account into the on-ledger RewardAccumulator (recording RewardLgrFirst and RewardTime).',
+      'Your XAH remains 100% liquid in your own wallet—no delegation, no third-party pools, and zero slashing risk.',
+      'After the 30-day RewardDelay (2,592,000s), submitting ClaimReward mints ~4% APY directly to your balance.',
     ],
   },
   {
     id: 'docker-node',
-    title: 'Local Docker Node Sync & Stock Mode',
-    badge: 'Trustless Telemetry',
+    title: 'Local Docker xahaud Node Sync',
+    badge: 'Trustless RPC',
     icon: Server,
     summary:
-      'See why a local stock node downloads only ~18–25 GB (one current state snapshot) instead of multi-TB history, verifies both dUNLs, and streams trustless local data to Command Center.',
+      'See how a local xahaud stock node (ghcr.io/xahau/xahaud:latest) verifies vl.xahau.org manifests, syncs current state with online_delete, and streams 1ms local WS/RPC to Command Center.',
     keyPoints: [
-      'Stock Mode (pubkey_validator: none) independently verifies every ledger without needing a 24/7 validator signing key.',
-      'Both dUNL manifests (vl.xrplf.org + vl.ripple.com) must verify active so validation_quorum drops to 28.',
-      'online_delete=2000 automatically prunes old ledgers so your SSD stays lean while serving 1ms local WS/RPC.',
+      'Stock Mode independently validates every Xahau ledger without needing a 24/7 validator signing key.',
+      'Connects over Xahau peer port 21337 and verifies signed UNL manifests from vl.xahau.org.',
+      'online_delete automatically prunes older ledgers so your SSD stays compact while serving trustless 127.0.0.1:6006 telemetry.',
     ],
   },
   {
@@ -96,9 +96,9 @@ export const INTERACTIVE_EXPLAINERS: ExplainerMeta[] = [
     summary:
       'Toggle between a Receive-Only Cold Vault (PubKey hidden behind SHA-256/RIPEMD-160), a Spent Classical Account, and Xahau’s future NIST ML-DSA / SLH-DSA RegularKey rotation.',
     keyPoints: [
-      'AES-256-GCM + Argon2id (our Rust Vault at rest) already keeps 128-bit security against Grover’s quantum algorithm.',
+      'AES-256-GCM + Argon2id (our Rust xahau-vault-sidecar at rest) keeps 128-bit security against Grover’s quantum algorithm.',
       'An unspent Xahau r-address never reveals its raw public key on-ledger — Shor’s algorithm has nothing to attack!',
-      'XRPL’s native SetRegularKey lets accounts rotate to future NIST ML-DSA / SLH-DSA keys without changing their r-address.',
+      'Xahau’s native SetRegularKey lets accounts rotate to future NIST ML-DSA / SLH-DSA keys without changing their r-address.',
     ],
   },
 ];
@@ -107,7 +107,8 @@ export const InteractiveExplainers: React.FC = () => {
   const [scene, setScene] = useState<ExplainerSceneId>('consensus');
   const [playing, setPlaying] = useState(true);
   const [feeLoadMultiplier, setFeeLoadMultiplier] = useState(1);
-  const [defaultShockTriggered, setDefaultShockTriggered] = useState(false);
+  const [hookOutcome, setHookOutcome] = useState<'accept' | 'rollback' | 'emit'>('emit');
+  const [claimBoost, setClaimBoost] = useState(false);
   const [pqMode, setPqMode] = useState<'shielded' | 'exposed' | 'pq-rotated'>('shielded');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -142,12 +143,12 @@ export const InteractiveExplainers: React.FC = () => {
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Cyber HUD Backdrop
-      ctx.fillStyle = '#060c18';
+      // Xahau HUD Backdrop
+      ctx.fillStyle = '#07090f';
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle grid
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.06)';
+      // Subtle gold-tinted grid
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.06)';
       ctx.lineWidth = 1;
       for (let gx = 0; gx < w; gx += 36) {
         ctx.beginPath();
@@ -163,7 +164,7 @@ export const InteractiveExplainers: React.FC = () => {
       }
 
       if (scene === 'consensus') {
-        const cycle = (t % 7) / 7; // 7s visual cycle
+        const cycle = (t % 7) / 7;
         const phase =
           cycle < 0.3 ? 'OPEN' : cycle < 0.7 ? 'ESTABLISH' : cycle < 0.88 ? '80% QUORUM' : 'VALIDATED';
         const cx = w * 0.5;
@@ -171,14 +172,12 @@ export const InteractiveExplainers: React.FC = () => {
         const radius = Math.min(w, h) * 0.34;
         const nodes = 10;
 
-        // Ring
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = phase === 'VALIDATED' ? 'rgba(52, 211, 153, 0.5)' : 'rgba(34, 211, 238, 0.25)';
+        ctx.strokeStyle = phase === 'VALIDATED' ? 'rgba(52, 211, 153, 0.5)' : 'rgba(251, 191, 36, 0.28)';
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Validator gossip pulses
         for (let i = 0; i < nodes; i++) {
           const a1 = (i / nodes) * Math.PI * 2 - Math.PI / 2;
           const x1 = cx + Math.cos(a1) * radius;
@@ -192,14 +191,13 @@ export const InteractiveExplainers: React.FC = () => {
                   ? i < Math.floor(((cycle - 0.3) / 0.4) * 8) + 1
                   : false;
 
-          // Pulse traveling to center during establish/quorum
           if (phase === 'ESTABLISH' || phase === '80% QUORUM') {
             const p = (t * 1.4 + i * 0.17) % 1;
             const px = x1 + (cx - x1) * p;
             const py = y1 + (cy - y1) * p;
             ctx.beginPath();
             ctx.arc(px, py, 3, 0, Math.PI * 2);
-            ctx.fillStyle = agreed ? '#34d399' : '#22d3ee';
+            ctx.fillStyle = agreed ? '#34d399' : '#fbbf24';
             ctx.fill();
           }
 
@@ -211,9 +209,9 @@ export const InteractiveExplainers: React.FC = () => {
 
           ctx.beginPath();
           ctx.arc(x1, y1, 10, 0, Math.PI * 2);
-          ctx.fillStyle = agreed ? '#064e3b' : '#0f172a';
+          ctx.fillStyle = agreed ? '#064e3b' : '#111827';
           ctx.fill();
-          ctx.strokeStyle = agreed ? '#34d399' : '#38bdf8';
+          ctx.strokeStyle = agreed ? '#34d399' : '#fbbf24';
           ctx.lineWidth = 2;
           ctx.stroke();
 
@@ -223,37 +221,34 @@ export const InteractiveExplainers: React.FC = () => {
           ctx.fillText(`V${i + 1}`, x1, y1 + 3.5);
         }
 
-        // Center Ledger Block
-        const pulseR = phase === 'VALIDATED' ? 42 + Math.sin(t * 10) * 3 : 38;
+        const pulseR = phase === 'VALIDATED' ? 44 + Math.sin(t * 10) * 3 : 40;
         ctx.beginPath();
         ctx.arc(cx, cy, pulseR, 0, Math.PI * 2);
-        ctx.fillStyle = phase === 'VALIDATED' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(8, 47, 73, 0.85)';
+        ctx.fillStyle = phase === 'VALIDATED' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(30, 22, 10, 0.9)';
         ctx.fill();
-        ctx.strokeStyle = phase === 'VALIDATED' ? '#34d399' : '#22d3ee';
+        ctx.strokeStyle = phase === 'VALIDATED' ? '#34d399' : '#fbbf24';
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        ctx.fillStyle = phase === 'VALIDATED' ? '#6ee7b7' : '#67e8f9';
+        ctx.fillStyle = phase === 'VALIDATED' ? '#6ee7b7' : '#fde68a';
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(phase, cx, cy - 2);
         ctx.fillStyle = '#94a3b8';
         ctx.font = '10px monospace';
-        ctx.fillText(phase === 'VALIDATED' ? 'FINAL (0 PoW)' : 'UNL Consensus', cx, cy + 14);
+        ctx.fillText(phase === 'VALIDATED' ? 'NetID 21337' : 'Xahau UNL', cx, cy + 14);
       } else if (scene === 'fees') {
         const effDrops = Math.round(10 * feeLoadMultiplier);
-        const effXrp = (effDrops / 1_000_000).toFixed(6);
+        const effXah = (effDrops / 1_000_000).toFixed(6);
         const isHigh = feeLoadMultiplier >= 50;
         const isBusy = feeLoadMultiplier >= 5 && feeLoadMultiplier < 50;
 
-        // Open Ledger Box vs Overflow Queue Box
         const leftX = 48;
         const midX = w * 0.44;
         const rightX = w * 0.72;
         const boxY = 85;
         const boxH = 175;
 
-        // Draw Open Ledger bucket
         ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
         ctx.strokeStyle = isHigh ? '#fb7185' : isBusy ? '#fbbf24' : '#22d3ee';
         ctx.lineWidth = 2;
@@ -277,7 +272,6 @@ export const InteractiveExplainers: React.FC = () => {
         ctx.font = '10px monospace';
         ctx.fillText(`${Math.round(fillRatio * 100)}% full`, midX + 75, boxY + boxH + 18);
 
-        // Escalation Queue box
         ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
         ctx.strokeStyle = '#64748b';
         ctx.lineWidth = 1.5;
@@ -287,19 +281,18 @@ export const InteractiveExplainers: React.FC = () => {
         ctx.font = 'bold 11px monospace';
         ctx.fillText('FEE BURN & QUEUE', rightX + 77, boxY - 12);
 
-        ctx.fillStyle = isHigh ? '#fda4af' : '#67e8f9';
+        ctx.fillStyle = isHigh ? '#fda4af' : '#fde68a';
         ctx.font = 'bold 16px monospace';
         ctx.fillText(`${effDrops.toLocaleString()}d`, rightX + 77, boxY + 62);
         ctx.fillStyle = '#cbd5e1';
         ctx.font = '11px monospace';
-        ctx.fillText(`${effXrp} XAH`, rightX + 77, boxY + 84);
+        ctx.fillText(`${effXah} XAH`, rightX + 77, boxY + 84);
         ctx.fillStyle = '#34d399';
         ctx.font = '10px monospace';
         ctx.fillText(`${feeLoadMultiplier}x base fee`, rightX + 77, boxY + 112);
         ctx.fillStyle = '#94a3b8';
         ctx.fillText('100% Burned Forever', rightX + 77, boxY + 140);
 
-        // Animated incoming tx particles
         const count = Math.min(28, 6 + Math.floor(Math.log2(feeLoadMultiplier + 1) * 3));
         for (let i = 0; i < count; i++) {
           const p = (t * (0.45 + (i % 4) * 0.12) + i * 0.19) % 1;
@@ -307,134 +300,194 @@ export const InteractiveExplainers: React.FC = () => {
           const y = boxY + 20 + ((i * 29) % (boxH - 40));
           ctx.beginPath();
           ctx.arc(x, y, i % 5 === 0 ? 4.5 : 3, 0, Math.PI * 2);
-          ctx.fillStyle = i % 5 === 0 && isHigh ? '#fb7185' : '#22d3ee';
+          ctx.fillStyle = i % 5 === 0 && isHigh ? '#fb7185' : '#fbbf24';
           ctx.fill();
         }
         ctx.fillStyle = '#94a3b8';
         ctx.font = '11px monospace';
         ctx.textAlign = 'left';
         ctx.fillText('Incoming Tx Stream →', leftX, boxY - 12);
-      } else if (scene === 'clob-amm') {
-        const srcX = 90;
-        const midX = w * 0.5;
-        const dstX = w - 95;
-        const topY = 95;
-        const botY = 245;
-        const midY = (topY + botY) / 2;
+      } else if (scene === 'hooks-lifecycle') {
+        const y = h * 0.53;
+        const xTx = w * 0.14;
+        const xHook = w * 0.45;
+        const xOut = w * 0.80;
 
-        // Paths
-        ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(srcX, midY);
-        ctx.quadraticCurveTo(midX * 0.6, topY, midX, topY);
-        ctx.quadraticCurveTo(midX * 1.4, topY, dstX, midY);
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(167, 139, 250, 0.45)';
-        ctx.beginPath();
-        ctx.moveTo(srcX, midY);
-        ctx.quadraticCurveTo(midX * 0.6, botY, midX, botY);
-        ctx.quadraticCurveTo(midX * 1.4, botY, dstX, midY);
-        ctx.stroke();
-
-        // Moving swap particles along both venues
-        for (let i = 0; i < 8; i++) {
-          const p = (t * 0.45 + i * 0.125) % 1;
-          const isTop = i % 2 === 0;
-          const yPeak = isTop ? topY : botY;
-          const x = srcX + (dstX - srcX) * p;
-          const y = midY + Math.sin(p * Math.PI) * (yPeak - midY);
-          ctx.beginPath();
-          ctx.arc(x, y, 4.5, 0, Math.PI * 2);
-          ctx.fillStyle = isTop ? '#22d3ee' : '#a78bfa';
-          ctx.fill();
-        }
-
-        // Venue boxes
-        const drawBox = (x: number, y: number, title: string, sub: string, border: string) => {
-          ctx.fillStyle = '#0b1325';
-          ctx.strokeStyle = border;
-          ctx.lineWidth = 2;
-          ctx.fillRect(x - 82, y - 28, 164, 56);
-          ctx.strokeRect(x - 82, y - 28, 164, 56);
-          ctx.fillStyle = '#f8fafc';
-          ctx.font = 'bold 11px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(title, x, y - 4);
-          ctx.fillStyle = '#94a3b8';
-          ctx.font = '10px monospace';
-          ctx.fillText(sub, x, y + 14);
-        };
-
-        drawBox(srcX, midY, 'USER SWAP', 'e.g. 5,000 XAH', '#38bdf8');
-        drawBox(midX, topY, 'CLOB ORDERBOOK', 'Best Limit Bids/Asks', '#22d3ee');
-        drawBox(midX, botY, 'XLS-30 AMM POOL', 'x · y = k Curve', '#a78bfa');
-        drawBox(dstX, midY, 'BEST FILL', 'Atomic Settlement', '#34d399');
-      } else if (scene === 'vault-lending') {
-        const y = h * 0.5;
-        const xs = [w * 0.14, w * 0.39, w * 0.65, w * 0.87];
-
-        // Connecting lines
-        ctx.strokeStyle = defaultShockTriggered ? 'rgba(244, 63, 94, 0.55)' : 'rgba(52, 211, 153, 0.45)';
+        // Primary path line
+        ctx.strokeStyle =
+          hookOutcome === 'rollback'
+            ? 'rgba(244, 63, 94, 0.5)'
+            : hookOutcome === 'emit'
+              ? 'rgba(251, 191, 36, 0.55)'
+              : 'rgba(52, 211, 153, 0.5)';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(xs[0] + 62, y);
-        ctx.lineTo(xs[3] - 62, y);
+        ctx.moveTo(xTx + 64, y);
+        ctx.lineTo(hookOutcome === 'rollback' ? xHook - 10 : xOut - 68, y);
         ctx.stroke();
 
-        // Moving liquidity / shock pulses
-        for (let i = 0; i < 6; i++) {
-          const p = (t * 0.5 + i * 0.16) % 1;
-          const x = defaultShockTriggered
-            ? xs[3] - 60 - p * (xs[3] - xs[2]) // shock slams into Broker Cover!
-            : xs[0] + 60 + p * (xs[3] - xs[0] - 120);
+        // Emitted child path curve if outcome === 'emit'
+        if (hookOutcome === 'emit') {
+          ctx.strokeStyle = 'rgba(167, 139, 250, 0.65)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 4]);
           ctx.beginPath();
-          ctx.arc(x, y, 5, 0, Math.PI * 2);
-          ctx.fillStyle = defaultShockTriggered ? '#fb7185' : '#34d399';
-          ctx.fill();
+          ctx.moveTo(xHook, y + 42);
+          ctx.quadraticCurveTo((xHook + xOut) / 2, h - 22, xOut, y + 42);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Moving execution pulses
+        for (let i = 0; i < 5; i++) {
+          const p = (t * 0.5 + i * 0.2) % 1;
+          if (hookOutcome === 'rollback') {
+            const x = p < 0.5 ? xTx + 64 + p * 2 * (xHook - xTx - 128) : xHook - 64 - (p - 0.5) * 2 * 60;
+            ctx.beginPath();
+            ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = p < 0.5 ? '#fbbf24' : '#fb7185';
+            ctx.fill();
+          } else {
+            const x = xTx + 64 + p * (xOut - xTx - 132);
+            ctx.beginPath();
+            ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#34d399';
+            ctx.fill();
+            if (hookOutcome === 'emit' && p > 0.45) {
+              const ep = (p - 0.45) / 0.55;
+              const ex = xHook + ep * (xOut - xHook);
+              const ey = y + 42 + Math.sin(ep * Math.PI) * (h - 22 - (y + 42)) * 0.65;
+              ctx.beginPath();
+              ctx.arc(ex, ey, 4, 0, Math.PI * 2);
+              ctx.fillStyle = '#a78bfa';
+              ctx.fill();
+            }
+          }
         }
 
         const drawNode = (cx: number, title: string, sub: string, border: string, accent: string) => {
-          ctx.fillStyle = '#0b1325';
+          ctx.fillStyle = '#0d1322';
           ctx.strokeStyle = border;
           ctx.lineWidth = 2;
-          ctx.fillRect(cx - 66, y - 42, 132, 84);
-          ctx.strokeRect(cx - 66, y - 42, 132, 84);
+          ctx.fillRect(cx - 68, y - 42, 136, 84);
+          ctx.strokeRect(cx - 68, y - 42, 136, 84);
           ctx.fillStyle = accent;
           ctx.font = 'bold 11px monospace';
           ctx.textAlign = 'center';
-          ctx.fillText(title, cx, y - 10);
+          ctx.fillText(title, cx, y - 8);
           ctx.fillStyle = '#cbd5e1';
           ctx.font = '10px monospace';
-          ctx.fillText(sub, cx, y + 12);
+          ctx.fillText(sub, cx, y + 14);
         };
 
-        drawNode(xs[0], 'DEPOSITORS', defaultShockTriggered ? 'Principal SAFE!' : 'XRP / RLUSD', '#34d399', '#6ee7b7');
-        drawNode(xs[1], 'XLS-65 VAULT', 'MPT Vault Shares', '#22d3ee', '#67e8f9');
+        drawNode(xTx, 'INCOMING TX', 'Payment / Invoke', '#38bdf8', '#7dd3fc');
         drawNode(
-          xs[2],
-          'XLS-66 BROKER',
-          defaultShockTriggered ? 'FIRST-LOSS ABSORBS!' : 'First-Loss Shield',
-          defaultShockTriggered ? '#fb7185' : '#fbbf24',
-          defaultShockTriggered ? '#fda4af' : '#fde68a'
+          xHook,
+          'WASM HOOK',
+          hookOutcome === 'rollback' ? 'rollback("DENY")' : hookOutcome === 'emit' ? 'emit() + accept()' : 'accept("OK")',
+          '#fbbf24',
+          '#fde68a'
         );
-        drawNode(xs[3], 'BORROWERS', defaultShockTriggered ? 'DEFAULT SHOCK' : 'Fixed-Term Loan', '#a78bfa', '#ddd6fe');
+        drawNode(
+          xOut,
+          hookOutcome === 'rollback' ? 'REJECTED' : hookOutcome === 'emit' ? 'SETTLED + EMIT' : 'VALIDATED',
+          hookOutcome === 'rollback' ? '0 Balance Change' : hookOutcome === 'emit' ? 'Child Tx Queued' : 'State Committed',
+          hookOutcome === 'rollback' ? '#fb7185' : hookOutcome === 'emit' ? '#a78bfa' : '#34d399',
+          hookOutcome === 'rollback' ? '#fda4af' : hookOutcome === 'emit' ? '#ddd6fe' : '#6ee7b7'
+        );
 
-        // Banner status
-        ctx.fillStyle = defaultShockTriggered ? '#fda4af' : '#6ee7b7';
+        ctx.fillStyle =
+          hookOutcome === 'rollback' ? '#fda4af' : hookOutcome === 'emit' ? '#ddd6fe' : '#6ee7b7';
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(
-          defaultShockTriggered
-            ? 'WATERFALL ACTIVE: Loan Broker First-Loss Cover absorbs default BEFORE depositors lose a drop!'
-            : 'STEADY STATE: Borrower interest flows back to XLS-65 Vault Shares (~3.5s L1 settlement)',
+          hookOutcome === 'rollback'
+            ? 'ROLLBACK(): Firewall Hook aborts unauthorized tx atomically — balances untouched!'
+            : hookOutcome === 'emit'
+              ? 'EMIT() + ACCEPT(): Hook settles tx AND emits an autonomous child tx (EmitDetails)!'
+              : 'ACCEPT(): Hook verifies rules, updates HookState namespace, and commits tx in ~3.5s!',
           w * 0.5,
           44
         );
+      } else if (scene === 'balance-rewards') {
+        const cycleSpeed = claimBoost ? 0.35 : 0.14;
+        const progress = (t * cycleSpeed) % 1.15;
+        const pct = Math.min(1, progress);
+        const claiming = progress >= 1;
+
+        const barX = 64;
+        const barW = w - 128;
+        const barY = h * 0.54;
+        const barH = 42;
+
+        // Title banner
+        ctx.fillStyle = claiming ? '#6ee7b7' : '#fde68a';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          claiming
+            ? 'CLAIMREWARD EXECUTED: ~4% APY XAH Minted Directly to Self-Custodial Balance!'
+            : `REWARD ACCUMULATOR: Day ${Math.floor(pct * 30)} / 30 — 100% Liquid, Zero Lockup`,
+          w * 0.5,
+          46
+        );
+
+        // Area under curve chart above bar
+        const chartTop = 76;
+        const chartH = 74;
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
+        ctx.beginPath();
+        ctx.moveTo(barX, chartTop + chartH);
+        const steps = 40;
+        for (let i = 0; i <= Math.floor(steps * pct); i++) {
+          const frac = i / steps;
+          const x = barX + frac * barW;
+          const balanceWave = 0.65 + Math.sin(frac * 7) * 0.15 + frac * 0.12;
+          const y = chartTop + chartH - balanceWave * chartH;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(barX + pct * barW, chartTop + chartH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('Area-Under-Curve (Σ Balance × Ledgers)', barX, chartTop - 6);
+
+        // Progress bar
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = claiming ? '#34d399' : '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.fillRect(barX, barY, barW, barH);
+        ctx.strokeRect(barX, barY, barW, barH);
+
+        ctx.fillStyle = claiming ? 'rgba(52, 211, 153, 0.45)' : 'rgba(245, 158, 11, 0.35)';
+        ctx.fillRect(barX + 2, barY + 2, Math.max(0, (barW - 4) * pct), barH - 4);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          claiming
+            ? '✓ ClaimReward → +83.33 XAH Minted (25,000 XAH @ 4% APY / mo)'
+            : `30-Day RewardDelay Progress: ${Math.round(pct * 100)}% (${Math.max(0, 30 - Math.floor(pct * 30))}d left)`,
+          w * 0.5,
+          barY + 25
+        );
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px monospace';
+        ctx.fillText(
+          'RewardDelay = 2,592,000s (~30 days) • Governed on-ledger by Xahau Governance Game',
+          w * 0.5,
+          barY + barH + 28
+        );
       } else if (scene === 'docker-node') {
         const stageProgress = (t * 0.25) % 4;
-        const stages = ['1. Peer Mesh (10+)', '2. Active dUNL (2/2)', '3. State Tree (~20 GB)', '4. FULL Validated'];
+        const stages = ['1. Peer Mesh (21337)', '2. vl.xahau.org UNL', '3. State Tree (~15 GB)', '4. FULL Validated'];
         const activeStage = Math.min(3, Math.floor(stageProgress));
 
         for (let i = 0; i < 4; i++) {
@@ -448,26 +501,26 @@ export const InteractiveExplainers: React.FC = () => {
           ctx.fillStyle = done
             ? 'rgba(16, 185, 129, 0.14)'
             : curr
-              ? 'rgba(34, 211, 238, 0.16)'
+              ? 'rgba(245, 158, 11, 0.16)'
               : 'rgba(15, 23, 42, 0.85)';
-          ctx.strokeStyle = done ? '#34d399' : curr ? '#22d3ee' : '#334155';
+          ctx.strokeStyle = done ? '#34d399' : curr ? '#fbbf24' : '#334155';
           ctx.lineWidth = curr ? 2.5 : 1.5;
           ctx.fillRect(bx, by, bw, bh);
           ctx.strokeRect(bx, by, bw, bh);
 
-          ctx.fillStyle = done ? '#6ee7b7' : curr ? '#67e8f9' : '#94a3b8';
+          ctx.fillStyle = done ? '#6ee7b7' : curr ? '#fde68a' : '#94a3b8';
           ctx.font = 'bold 11px monospace';
           ctx.textAlign = 'center';
           ctx.fillText(stages[i], bx + bw / 2, by + 44);
 
           const sub =
             i === 0
-              ? 'TCP 51235 Gossip'
+              ? 'TCP 21337 Gossip'
               : i === 1
-                ? 'XRPLF + Ripple Keys'
+                ? 'Signed Manifests'
                 : i === 2
                   ? 'NuDB online_delete'
-                  : '1ms Local 127.0.0.1';
+                  : '1ms Local :6006';
           ctx.fillStyle = '#cbd5e1';
           ctx.font = '10px monospace';
           ctx.fillText(sub, bx + bw / 2, by + 72);
@@ -476,16 +529,16 @@ export const InteractiveExplainers: React.FC = () => {
             const pct = Math.round((stageProgress - Math.floor(stageProgress)) * 100);
             ctx.fillStyle = '#1e293b';
             ctx.fillRect(bx + 14, by + 92, bw - 28, 7);
-            ctx.fillStyle = '#22d3ee';
+            ctx.fillStyle = '#fbbf24';
             ctx.fillRect(bx + 14, by + 92, ((bw - 28) * pct) / 100, 7);
           }
         }
 
-        ctx.fillStyle = '#67e8f9';
+        ctx.fillStyle = '#fde68a';
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(
-          '1-Click Docker Stock Node: Verifies live Mainnet independently (~20 GB SSD, no multi-TB archive needed)',
+          '1-Click Docker xahaud Stock Node: Verifies live Xahau Mainnet independently with online_delete',
           w * 0.5,
           62
         );
@@ -495,7 +548,6 @@ export const InteractiveExplainers: React.FC = () => {
         const vaultX = w * 0.83;
         const cy = h * 0.54;
 
-        // Quantum beam from attacker toward shield/vault
         const beamBlocked = pqMode !== 'exposed';
         for (let i = 0; i < 6; i++) {
           const p = (t * 0.65 + i * 0.16) % 1;
@@ -508,7 +560,6 @@ export const InteractiveExplainers: React.FC = () => {
           ctx.fill();
         }
 
-        // Attacker Node
         ctx.fillStyle = '#1e1028';
         ctx.strokeStyle = '#fb7185';
         ctx.lineWidth = 2;
@@ -522,18 +573,17 @@ export const InteractiveExplainers: React.FC = () => {
         ctx.font = '10px monospace';
         ctx.fillText("Shor's Algorithm", attackerX, cy + 12);
 
-        // Middle Shield / Key Layer
         ctx.beginPath();
         ctx.arc(shieldX, cy, 52, 0, Math.PI * 2);
         ctx.fillStyle =
           pqMode === 'exposed'
             ? 'rgba(244, 63, 94, 0.15)'
             : pqMode === 'pq-rotated'
-              ? 'rgba(34, 211, 238, 0.16)'
+              ? 'rgba(245, 158, 11, 0.18)'
               : 'rgba(16, 185, 129, 0.18)';
         ctx.fill();
         ctx.strokeStyle =
-          pqMode === 'exposed' ? '#fb7185' : pqMode === 'pq-rotated' ? '#22d3ee' : '#34d399';
+          pqMode === 'exposed' ? '#fb7185' : pqMode === 'pq-rotated' ? '#fbbf24' : '#34d399';
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
@@ -556,7 +606,6 @@ export const InteractiveExplainers: React.FC = () => {
           cy + 14
         );
 
-        // Vault Node
         ctx.fillStyle = '#0b1325';
         ctx.strokeStyle = beamBlocked ? '#34d399' : '#fbbf24';
         ctx.lineWidth = 2;
@@ -564,7 +613,7 @@ export const InteractiveExplainers: React.FC = () => {
         ctx.strokeRect(vaultX - 66, cy - 42, 132, 84);
         ctx.fillStyle = beamBlocked ? '#6ee7b7' : '#fde68a';
         ctx.font = 'bold 11px monospace';
-        ctx.fillText('XRPL ACCOUNT', vaultX, cy - 8);
+        ctx.fillText('XAHAU ACCOUNT', vaultX, cy - 8);
         ctx.fillStyle = '#cbd5e1';
         ctx.font = '10px monospace';
         ctx.fillText(beamBlocked ? 'PRIVATE KEY SAFE' : 'SWEEP / ROTATE', vaultX, cy + 12);
@@ -588,7 +637,7 @@ export const InteractiveExplainers: React.FC = () => {
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [scene, playing, feeLoadMultiplier, defaultShockTriggered, pqMode]);
+  }, [scene, playing, feeLoadMultiplier, hookOutcome, claimBoost, pqMode]);
 
   return (
     <div className="space-y-4">
@@ -601,19 +650,16 @@ export const InteractiveExplainers: React.FC = () => {
             <button
               key={item.id}
               type="button"
-              onClick={() => {
-                setScene(item.id);
-                setDefaultShockTriggered(false);
-              }}
+              onClick={() => setScene(item.id)}
               className={`p-3 rounded-xl border text-left transition-all ${
                 active
-                  ? 'bg-cyan-500/15 border-cyan-400/60 text-white shadow-glowCyan'
+                  ? 'bg-amber-500/15 border-amber-400/60 text-white'
                   : 'bg-panel border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
               }`}
             >
               <div className="flex items-center justify-between gap-1 mb-1">
-                <Icon className={`w-4 h-4 ${active ? 'text-cyan-300' : 'text-slate-500'}`} />
-                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-cyan-300">
+                <Icon className={`w-4 h-4 ${active ? 'text-amber-300' : 'text-slate-500'}`} />
+                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-amber-300">
                   {item.badge}
                 </span>
               </div>
@@ -641,17 +687,41 @@ export const InteractiveExplainers: React.FC = () => {
                 {feeLoadMultiplier === 945 ? 'Reset to 1x (10d)' : 'Try 945x Spike!'}
               </button>
             )}
-            {scene === 'vault-lending' && (
+            {scene === 'hooks-lifecycle' && (
+              <div className="flex items-center gap-1 font-mono text-[10px]">
+                {(
+                  [
+                    { id: 'accept', label: 'accept()' },
+                    { id: 'rollback', label: 'rollback()' },
+                    { id: 'emit', label: 'emit() + accept()' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setHookOutcome(m.id)}
+                    className={`px-2 py-1 rounded-lg border ${
+                      hookOutcome === m.id
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-slate-950 border-slate-700 text-slate-400'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {scene === 'balance-rewards' && (
               <button
                 type="button"
-                onClick={() => setDefaultShockTriggered((v) => !v)}
+                onClick={() => setClaimBoost((v) => !v)}
                 className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-mono ${
-                  defaultShockTriggered
+                  claimBoost
                     ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                    : 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                    : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
                 }`}
               >
-                {defaultShockTriggered ? 'Restore Normal Yield' : 'Trigger Default Shock!'}
+                {claimBoost ? 'Normal 30-Day Speed' : 'Fast-Forward Claim Cycle'}
               </button>
             )}
             {scene === 'quantum' && (
@@ -669,7 +739,7 @@ export const InteractiveExplainers: React.FC = () => {
                     onClick={() => setPqMode(m.id)}
                     className={`px-2 py-1 rounded-lg border ${
                       pqMode === m.id
-                        ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
                         : 'bg-slate-950 border-slate-700 text-slate-400'
                     }`}
                   >
@@ -681,7 +751,7 @@ export const InteractiveExplainers: React.FC = () => {
             <button
               type="button"
               onClick={() => setPlaying((p) => !p)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-mono text-cyan-200"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-mono text-amber-200"
             >
               {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               {playing ? 'Pause' : 'Play'}
@@ -709,9 +779,9 @@ export const InteractiveExplainers: React.FC = () => {
               step={1}
               value={feeLoadMultiplier}
               onChange={(e) => setFeeLoadMultiplier(Number(e.target.value))}
-              className="flex-1 accent-cyan-400"
+              className="flex-1 accent-amber-400"
             />
-            <span className="text-cyan-300 font-bold w-24 text-right">{feeLoadMultiplier}x</span>
+            <span className="text-amber-300 font-bold w-24 text-right">{feeLoadMultiplier}x</span>
           </div>
         )}
 
@@ -725,7 +795,7 @@ export const InteractiveExplainers: React.FC = () => {
               key={idx}
               className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-[11px] text-slate-300 leading-relaxed"
             >
-              <span className="font-mono text-cyan-400 font-bold mr-1.5">0{idx + 1}.</span>
+              <span className="font-mono text-amber-400 font-bold mr-1.5">0{idx + 1}.</span>
               {pt}
             </div>
           ))}
