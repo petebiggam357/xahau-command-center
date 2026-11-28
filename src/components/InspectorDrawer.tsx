@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { BellPlus, BookPlus, Code2, Cpu, ExternalLink, Loader2, MessageSquareText, Send, Share2, X } from 'lucide-react';
+import { BellPlus, BookPlus, Code2, Cpu, ExternalLink, Loader2, MessageSquareText, Send, Share2, Tag, X } from 'lucide-react';
 import { decodeXrplMemos, resolveAddressLabel } from '../shared/betaUtils';
 import { buildAccountFlowGraph } from '../shared/v024Utils';
 import { buildExternalExplorerUrls } from '../shared/v027Utils';
-import { decodeHookExecutions } from '../shared/xahauUtils';
+import { decodeHookExecutions, decodeObjectRemarks } from '../shared/xahauUtils';
 import { formatCompactNumber, shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 
@@ -30,6 +30,11 @@ export const InspectorDrawer: React.FC = () => {
 
   const hookTrace = useMemo(
     () => (inspectorResult?.kind === 'transaction' ? decodeHookExecutions(inspectorResult.raw) : null),
+    [inspectorResult]
+  );
+
+  const decodedRemarks = useMemo(
+    () => (inspectorResult && inspectorResult.kind !== 'error' ? decodeObjectRemarks(inspectorResult.raw) : []),
     [inspectorResult]
   );
 
@@ -208,12 +213,99 @@ export const InspectorDrawer: React.FC = () => {
               </div>
             )}
 
+            {decodedRemarks.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-amber-300">
+                  <Tag className="w-3.5 h-3.5" />
+                  XLS-56 On-Ledger Remarks ({decodedRemarks.length})
+                </div>
+                <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+                  {decodedRemarks.map((rmk, idx) => (
+                    <div
+                      key={`${rmk.nameHex}-${idx}`}
+                      className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-400/35 text-amber-100 flex items-center gap-1.5"
+                    >
+                      <span className="text-amber-300 font-semibold">{rmk.name}:</span>
+                      <span className="text-slate-100">{rmk.value || '(empty)'}</span>
+                      {rmk.immutable && (
+                        <span className="px-1 rounded bg-slate-900 border border-amber-400/40 text-[9px] text-amber-300">
+                          IMMUTABLE
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {hookTrace && (hookTrace.executions.length > 0 || hookTrace.emitDetails) && (
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-amber-300">
                   <Cpu className="w-3.5 h-3.5" />
                   Xahau Layer-1 Hook Execution Trace ({hookTrace.executions.length})
                 </div>
+
+                {/* Interactive SVG Hook Execution Flow Diagram */}
+                {hookTrace.executions.length > 0 && (
+                  <svg
+                    viewBox="0 0 420 94"
+                    className="w-full h-24 rounded-xl bg-slate-950 border border-amber-400/25"
+                  >
+                    <line x1="88" y1="47" x2="152" y2="47" stroke="#fbbf24" strokeWidth="2" />
+                    <line
+                      x1="268"
+                      y1="47"
+                      x2="330"
+                      y2="47"
+                      stroke={hookTrace.executions.some((e) => e.resultLabel === 'ROLLBACK') ? '#fb7185' : '#34d399'}
+                      strokeWidth="2"
+                    />
+                    <rect x="10" y="24" width="78" height="46" rx="8" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.5" />
+                    <text x="49" y="44" textAnchor="middle" fill="#7dd3fc" fontSize="9" fontFamily="monospace" fontWeight="bold">
+                      {hookTrace.emitDetails ? 'EMITTED TX' : 'TRIGGER TX'}
+                    </text>
+                    <text x="49" y="58" textAnchor="middle" fill="#94a3b8" fontSize="8" fontFamily="monospace">
+                      {shortenAddress(inspectorResult.query, 4, 4)}
+                    </text>
+
+                    <rect x="152" y="18" width="116" height="58" rx="8" fill="#181207" stroke="#fbbf24" strokeWidth="1.8" />
+                    <text x="210" y="39" textAnchor="middle" fill="#fde68a" fontSize="9.5" fontFamily="monospace" fontWeight="bold">
+                      WASM HOOK ×{hookTrace.executions.length}
+                    </text>
+                    <text x="210" y="53" textAnchor="middle" fill="#cbd5e1" fontSize="8" fontFamily="monospace">
+                      {hookTrace.executions.reduce((s, e) => s + (Number(e.instructionCount) || 0), 0)} instr
+                    </text>
+                    <text x="210" y="66" textAnchor="middle" fill="#94a3b8" fontSize="7.5" fontFamily="monospace">
+                      {hookTrace.executions.reduce((s, e) => s + e.stateChangeCount, 0)} state Δ •{' '}
+                      {hookTrace.executions.reduce((s, e) => s + e.emitCount, 0)} emit
+                    </text>
+
+                    <rect
+                      x="330"
+                      y="24"
+                      width="80"
+                      height="46"
+                      rx="8"
+                      fill="#0f172a"
+                      stroke={hookTrace.executions.some((e) => e.resultLabel === 'ROLLBACK') ? '#fb7185' : '#34d399'}
+                      strokeWidth="1.5"
+                    />
+                    <text
+                      x="370"
+                      y="44"
+                      textAnchor="middle"
+                      fill={hookTrace.executions.some((e) => e.resultLabel === 'ROLLBACK') ? '#fda4af' : '#6ee7b7'}
+                      fontSize="9.5"
+                      fontFamily="monospace"
+                      fontWeight="bold"
+                    >
+                      {hookTrace.executions.some((e) => e.resultLabel === 'ROLLBACK') ? 'ROLLBACK' : 'ACCEPT'}
+                    </text>
+                    <text x="370" y="58" textAnchor="middle" fill="#94a3b8" fontSize="8" fontFamily="monospace">
+                      {hookTrace.executions.reduce((s, e) => s + e.emitCount, 0) > 0 ? '+ Emitted Tx' : 'L1 Final'}
+                    </text>
+                  </svg>
+                )}
 
                 {hookTrace.emitDetails && (
                   <div className="rounded-xl bg-violet-500/10 border border-violet-400/35 p-2.5 font-mono text-xs space-y-1">

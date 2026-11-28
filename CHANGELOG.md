@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.0.3-alpha] — 2026-11-28
+
+### Added — Zero-Bytecode HookHash Installer, Smart HookState Decoder, Multi-Wallet Rewards Matrix, XLS-56 SetRemarks, Live Hook Heartbeat & Xahau Codec Workbench
+- **Zero-Bytecode `HookHash` Reference Installer, Hook Recipes & Smart `HookState` Decoder (*Hooks & Rewards Studio*):**
+  - Added `SetHook` **Reference HookHash** mode (`mode: 'reference'`) to install already-deployed on-ledger Hooks with tiny fees and custom install-time `HookParameters`, alongside `.wasm` bytecode upload and 4 one-click **Hook Configuration Recipes** (Auto-Split, Payment Firewall, Cron Auto-Task, URIToken Guard).
+  - Upgraded the `account_namespace` inspector with an automatic **Smart `HookState` Decoder** table rendering `UTF-8` strings, clickable 20-byte `r-addresses`, Xahau `XFL` 64-bit floats, and `uint64` counters.
+- **Multi-Wallet Vault Rewards Sweeper Matrix & OS Claim Alerts (*Hooks & Rewards Studio*):**
+  - Scans all tracked wallets in parallel, totals vault-wide accrued XAH, displays per-wallet 30-day cycle progress with 1-click sequential `ClaimReward` buttons, and triggers an optional native OS desktop notification whenever any tracked wallet hits `Claim Ready NOW`.
+- **XLS-56 `SetRemarks` Studio & Decoded Remarks Inspector (*Xahau Primitives* + *Inspector Drawer*):**
+  - Added full `SetRemarks` (`tt = 94`) transaction builder with 1-click `AccountRoot` `ObjectID` lookup, `tfImmutable` support, and mutable remark deletion.
+  - Deep Inspector Drawer automatically extracts and displays **XLS-56 On-Ledger Remarks Badges** on inspected accounts and objects.
+- **Visual SVG Hook Execution Flow Diagram & Live Layer-1 Hook Heartbeat (*Command Deck* + *Inspector Drawer*):**
+  - Added an interactive **SVG Hook Execution Flow Diagram** (`Trigger Tx → WASM Hook → [ACCEPT / ROLLBACK] → Emitted Tx`) with instruction count and state-delta metrics in the Inspector Drawer.
+  - Added a live **Layer-1 Hook Heartbeat Strip** inside the Command Deck Mempool Radar counting live `ACCEPT`, `ROLLBACK`, `EMITTED`, and `CRON` / `SETHOOK` activity with clickable inspection pills.
+- **Xahau Developer Codec "Swiss-Army Knife" Workbench (*RPC Console & Time Machine*):**
+  - Added a third tab inside Developer RPC Console with live **XFL 64-Bit Float Encoder/Decoder** (BE + LE hex + int64), **20-Byte AccountID ↔ Classic `r-Address` Converter**, **`HookOn` 256-Bit Bitmask Decoder**, and **UTF-8 ↔ Hex** tools.
+- **Automated Multi-OS GitHub Releases (`.github/workflows/build.yml`):**
+  - Added Rust `Swatinem/rust-cache@v2` caching and automatic GitHub Release notes generation so every `v*` tag compiles and publishes Linux `.AppImage`, Windows `.exe`, macOS `.dmg`, and `SHA256SUMS-*.txt`.
+
+---
+
 ## [0.0.2-alpha] — 2026-11-28
 
 ### Added — Native Xahau Smart Contracts, Live Rewards Countdown, Manifest Validators & Xahau Gold Theme

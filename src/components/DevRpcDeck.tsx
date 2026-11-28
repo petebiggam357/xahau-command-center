@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Clock,
@@ -10,13 +10,23 @@ import {
   Search,
   Terminal,
   Trash2,
+  Wrench,
 } from 'lucide-react';
 import { getXrplBridge } from '../services/xrplBridge';
 import { RPC_PLAYGROUND_PRESETS, validateRpcJsonParams } from '../shared/v023Utils';
 import {
+  accountIdHexToClassicAddress,
+  classicAddressToAccountIdHex,
+  decodeHookOnBitmask,
+  decodeXflFloat,
+  encodeXflFloat,
+} from '../shared/xahauUtils';
+import {
+  decodeHexAscii,
   dropsToXrpString,
   rippleTimeToUnixMs,
   shortenAddress,
+  utf8ToHex,
 } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 
@@ -70,7 +80,39 @@ export const DevRpcDeck: React.FC = () => {
   const selectedWalletId = useCommandStore((s) => s.selectedWalletId);
   const activeWallet = vaultAccounts.find((a) => a.id === selectedWalletId) ?? vaultAccounts[0] ?? null;
 
-  const [mode, setMode] = useState<'rpc' | 'timemachine'>('rpc');
+  const [mode, setMode] = useState<'rpc' | 'timemachine' | 'codec'>('rpc');
+
+  // Xahau Developer Codec Workbench State
+  const [xflDecimalInput, setXflDecimalInput] = useState('12.5');
+  const [xflHexInput, setXflHexInput] = useState('54C4674EDE000000');
+  const [xflHexLittleEndian, setXflHexLittleEndian] = useState(false);
+  const [hookOnInspectHex, setHookOnInspectHex] = useState(
+    'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFFFFFFFFFFFFFFFFFFFE'
+  );
+  const [classicAddrInput, setClassicAddrInput] = useState('rNTfyfJaYFbcqSwTKxNwTC322zFziC5LiE');
+  const [accountIdHexInput, setAccountIdHexInput] = useState('');
+  const [utf8Input, setUtf8Input] = useState('action');
+  const [hexAsciiInput, setHexAsciiInput] = useState('616374696F6E');
+
+  const xflEncoded = useMemo(() => encodeXflFloat(xflDecimalInput), [xflDecimalInput]);
+  const xflDecoded = useMemo(
+    () => decodeXflFloat(xflHexInput, xflHexLittleEndian),
+    [xflHexInput, xflHexLittleEndian]
+  );
+  const hookOnDecoded = useMemo(() => decodeHookOnBitmask(hookOnInspectHex), [hookOnInspectHex]);
+  const classicToHex = useMemo(
+    () => classicAddressToAccountIdHex(classicAddrInput),
+    [classicAddrInput]
+  );
+  const hexToClassic = useMemo(
+    () => accountIdHexToClassicAddress(accountIdHexInput),
+    [accountIdHexInput]
+  );
+  const utf8EncodedHex = useMemo(() => (utf8Input ? utf8ToHex(utf8Input) : ''), [utf8Input]);
+  const hexDecodedUtf8 = useMemo(
+    () => (hexAsciiInput.trim() ? decodeHexAscii(hexAsciiInput.trim()) ?? '' : ''),
+    [hexAsciiInput]
+  );
 
   // JSON-RPC Playground state
   const [command, setCommand] = useState<string>(RPC_PLAYGROUND_PRESETS[0].command);
@@ -317,6 +359,18 @@ export const DevRpcDeck: React.FC = () => {
             <Rewind className="w-3.5 h-3.5" />
             Ledger Time Machine
           </button>
+          <button
+            type="button"
+            onClick={() => setMode('codec')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
+              mode === 'codec'
+                ? 'bg-amber-500/20 border-amber-400/60 text-amber-100'
+                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+            }`}
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            Xahau Codec Workbench
+          </button>
         </div>
       </div>
 
@@ -517,7 +571,7 @@ export const DevRpcDeck: React.FC = () => {
             )}
           </div>
         </div>
-      ) : (
+      ) : mode === 'timemachine' ? (
         /* LEDGER TIME MACHINE */
         <div className="space-y-4">
           <div className="hud-panel rounded-xl p-4 space-y-3">
@@ -670,6 +724,203 @@ export const DevRpcDeck: React.FC = () => {
               Enter any validated ledger index above (or click Latest) to inspect historical transactions and fee burn.
             </div>
           )}
+        </div>
+      ) : null}
+
+      {mode === 'codec' && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 font-mono">
+          {/* Tool 1: Xahau XFL 64-Bit Float Encoder / Decoder */}
+          <div className="hud-panel rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-amber-300">
+                1. Xahau XFL 64-Bit Float Encoder / Decoder
+              </h3>
+              <span className="text-[10px] text-slate-500">Hooks float_set / HookState</span>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] uppercase text-slate-400">Decimal → XFL</label>
+              <input
+                type="text"
+                value={xflDecimalInput}
+                onChange={(e) => setXflDecimalInput(e.target.value)}
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white"
+              />
+              {xflEncoded.ok ? (
+                <div className="rounded-lg bg-slate-950/90 border border-slate-800 p-2.5 text-[11px] space-y-1">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">XFL Hex (BE):</span>
+                    <span className="text-amber-300 select-all">{xflEncoded.hexBE}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">XFL Hex (LE / HookState):</span>
+                    <span className="text-cyan-300 select-all">{xflEncoded.hexLE}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">int64 Decimal:</span>
+                    <span className="text-emerald-300 select-all">{xflEncoded.xflInt64}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-[11px] text-rose-300">{xflEncoded.error}</div>
+              )}
+            </div>
+
+            <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
+              <div className="flex items-center justify-between">
+                <label className="text-[10px] uppercase text-slate-400">XFL Hex / int64 → Decimal</label>
+                <label className="flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={xflHexLittleEndian}
+                    onChange={(e) => setXflHexLittleEndian(e.target.checked)}
+                  />
+                  Little-Endian Hex
+                </label>
+              </div>
+              <input
+                type="text"
+                value={xflHexInput}
+                onChange={(e) => setXflHexInput(e.target.value)}
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white"
+              />
+              {xflDecoded.ok ? (
+                <div className="rounded-lg bg-emerald-500/10 border border-emerald-400/35 px-3 py-2 text-xs text-emerald-200 flex justify-between">
+                  <span>Decoded Value:</span>
+                  <strong className="select-all">{xflDecoded.value}</strong>
+                </div>
+              ) : (
+                <div className="text-[11px] text-rose-300">{xflDecoded.error}</div>
+              )}
+            </div>
+          </div>
+
+          {/* Tool 2: 20-Byte AccountID Hex <-> Classic r-Address */}
+          <div className="hud-panel rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-cyan-300">
+                2. 20-Byte AccountID ↔ Classic r-Address
+              </h3>
+              <span className="text-[10px] text-slate-500">HookParameters &amp; State Keys</span>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] uppercase text-slate-400">Classic r-Address → 20-Byte Hex</label>
+              <input
+                type="text"
+                value={classicAddrInput}
+                onChange={(e) => setClassicAddrInput(e.target.value)}
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white"
+              />
+              <div className="rounded-lg bg-slate-950/90 border border-slate-800 px-3 py-2 text-[11px] break-all">
+                {classicToHex ? (
+                  <span className="text-amber-300 select-all">{classicToHex}</span>
+                ) : (
+                  <span className="text-rose-300">Invalid classic Xahau r-address checksum</span>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
+              <label className="text-[10px] uppercase text-slate-400">20-Byte (40-Hex) AccountID → Classic r-Address</label>
+              <input
+                type="text"
+                value={accountIdHexInput}
+                onChange={(e) => setAccountIdHexInput(e.target.value)}
+                placeholder={classicToHex ?? '40-character uppercase hex AccountID…'}
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white"
+              />
+              {accountIdHexInput.trim() && (
+                <div className="rounded-lg bg-emerald-500/10 border border-emerald-400/35 px-3 py-2 text-xs flex items-center justify-between">
+                  {hexToClassic ? (
+                    <>
+                      <span className="text-emerald-200 select-all">{hexToClassic}</span>
+                      <button
+                        type="button"
+                        onClick={() => void inspectQuery(hexToClassic)}
+                        className="text-[10px] text-cyan-300 hover:underline"
+                      >
+                        Inspect →
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-rose-300">Provide exactly 40 hex characters (20 bytes)</span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Tool 3: HookOn 256-Bit Bitmask Inspector */}
+          <div className="hud-panel rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-amber-300">
+                3. `HookOn` 256-Bit Bitmask Decoder
+              </h3>
+              <span className="text-[10px] text-slate-500">Paste any HookOn from Xahscan</span>
+            </div>
+            <input
+              type="text"
+              value={hookOnInspectHex}
+              onChange={(e) => setHookOnInspectHex(e.target.value)}
+              placeholder="64-character hex HookOn mask…"
+              className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-[11px] text-amber-100"
+            />
+            <div className="space-y-1.5">
+              <div className="text-[10px] uppercase text-slate-400">
+                Triggered Transaction Types ({hookOnDecoded.length})
+              </div>
+              {hookOnDecoded.length === 0 ? (
+                <div className="text-xs text-slate-500">No known Xahau transaction types enabled in this bitmask.</div>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {hookOnDecoded.map((tt) => (
+                    <span
+                      key={tt}
+                      className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/45 text-[11px] text-amber-200"
+                    >
+                      {tt}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Tool 4: UTF-8 <-> Hex Quick Converter */}
+          <div className="hud-panel rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-emerald-300">
+                4. UTF-8 ↔ Hex (`HookParameter` / `RemarkName` / `Memo`)
+              </h3>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-[10px] uppercase text-slate-400">UTF-8 Text → Hex</label>
+                <input
+                  type="text"
+                  value={utf8Input}
+                  onChange={(e) => setUtf8Input(e.target.value)}
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white"
+                />
+                <div className="rounded-lg bg-slate-950/90 border border-slate-800 px-2.5 py-1.5 text-[11px] text-cyan-300 break-all select-all">
+                  {utf8EncodedHex || '—'}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[10px] uppercase text-slate-400">Hex → UTF-8 Text</label>
+                <input
+                  type="text"
+                  value={hexAsciiInput}
+                  onChange={(e) => setHexAsciiInput(e.target.value)}
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white"
+                />
+                <div className="rounded-lg bg-slate-950/90 border border-slate-800 px-2.5 py-1.5 text-[11px] text-emerald-300 break-all select-all">
+                  {hexDecodedUtf8 || '—'}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

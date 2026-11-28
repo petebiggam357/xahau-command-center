@@ -6,17 +6,20 @@ import {
   FileCode2,
   Layers,
   Plus,
+  RefreshCw,
   Send,
   ShieldAlert,
   ShieldCheck,
+  Tag,
   Trash2,
 } from 'lucide-react';
+import { getXrplBridge } from '../services/xrplBridge';
 import { generateXrpLedgerToml, validateXrpLedgerToml } from '../shared/studioUtils';
 import type { AssetSpec } from '../shared/types';
 import { shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 
-type PrimTab = 'remit' | 'clawback' | 'toml';
+type PrimTab = 'remit' | 'remarks' | 'clawback' | 'toml';
 
 export const PrimitivesDeck: React.FC = () => {
   const vaultStatus = useCommandStore((s) => s.vaultStatus);
@@ -37,6 +40,38 @@ export const PrimitivesDeck: React.FC = () => {
   const [remitAssets, setRemitAssets] = useState<AssetSpec[]>([
     { currency: 'XAH', value: '5' },
   ]);
+
+  // XLS-56 SetRemarks State
+  const [remarkObjectId, setRemarkObjectId] = useState('');
+  const [remarkLoadingId, setRemarkLoadingId] = useState(false);
+  const [remarkError, setRemarkError] = useState<string | null>(null);
+  const [remarkRows, setRemarkRows] = useState<
+    Array<{ name: string; value: string; immutable: boolean; remove: boolean }>
+  >([{ name: 'invoice', value: 'INV-2026-001', immutable: false, remove: false }]);
+
+  const handleLoadMyAccountObjectId = async () => {
+    if (!activeAccount) return;
+    setRemarkLoadingId(true);
+    setRemarkError(null);
+    try {
+      const res = await getXrplBridge().rpcRequest('account_info', {
+        account: activeAccount.address,
+        ledger_index: 'validated',
+      });
+      const acctData = ((res.result as Record<string, unknown> | undefined)?.account_data ??
+        {}) as Record<string, unknown>;
+      const idx = typeof acctData.index === 'string' ? acctData.index : '';
+      if (idx) {
+        setRemarkObjectId(idx);
+      } else {
+        setRemarkError('AccountRoot index not returned (account may be unfunded).');
+      }
+    } catch (err) {
+      setRemarkError(err instanceof Error ? err.message : 'Unable to fetch AccountRoot index');
+    } finally {
+      setRemarkLoadingId(false);
+    }
+  };
 
   // Clawback State
   const [clawCurrency, setClawCurrency] = useState('USD');
@@ -97,6 +132,7 @@ export const PrimitivesDeck: React.FC = () => {
         <div className="flex flex-wrap gap-2">
           {([
             { id: 'remit', label: 'Remit Push (XLS-55)', icon: Send },
+            { id: 'remarks', label: 'SetRemarks (XLS-56)', icon: Tag },
             { id: 'clawback', label: 'Issuer Flags & Clawback', icon: ShieldAlert },
             { id: 'toml', label: 'xahau.toml & Domain', icon: FileCode2 },
           ] as const).map((t) => {
@@ -472,6 +508,181 @@ export const PrimitivesDeck: React.FC = () => {
             <pre className="rounded-xl bg-slate-950/90 border border-slate-800 p-3 text-[11px] font-mono text-cyan-200 overflow-auto max-h-80">
               {generatedToml}
             </pre>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: XLS-56 SETREMARKS */}
+      {subTab === 'remarks' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div className="xl:col-span-7 hud-panel rounded-2xl p-4 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Tag className="w-4 h-4 text-amber-400" />
+                Attach On-Ledger Object Metadata (`SetRemarks` / XLS-56)
+              </h3>
+              <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 font-mono text-[10px] text-amber-200">
+                XAHAU EXCLUSIVE
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-[10px] font-mono uppercase text-slate-400">
+                  Target Ledger `ObjectID` (64-Hex Index of Account, URIToken, TrustLine, Offer or Escrow)
+                </label>
+                <button
+                  type="button"
+                  disabled={!activeAccount || remarkLoadingId}
+                  onClick={() => void handleLoadMyAccountObjectId()}
+                  className="inline-flex items-center gap-1 text-[10px] font-mono text-amber-300 hover:underline disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3 h-3 ${remarkLoadingId ? 'animate-spin' : ''}`} />
+                  Load My AccountRoot ID
+                </button>
+              </div>
+              <input
+                type="text"
+                value={remarkObjectId}
+                onChange={(e) => setRemarkObjectId(e.target.value)}
+                placeholder="64-character uppercase hex ObjectID…"
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-amber-100 focus:outline-none focus:border-amber-400"
+              />
+              {remarkError && (
+                <div className="text-[11px] font-mono text-rose-300">{remarkError}</div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase text-slate-400">
+                  Remarks Key-Value Entries ({remarkRows.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRemarkRows((p) => [...p, { name: '', value: '', immutable: false, remove: false }])
+                  }
+                  className="flex items-center gap-1 text-[11px] font-mono text-cyan-300 hover:text-cyan-200"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Remark
+                </button>
+              </div>
+
+              {remarkRows.map((row, idx) => (
+                <div
+                  key={idx}
+                  className="p-2.5 rounded-xl bg-slate-950/75 border border-slate-800 space-y-2 font-mono text-xs"
+                >
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={row.name}
+                      onChange={(e) =>
+                        setRemarkRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, name: e.target.value } : r))
+                        )
+                      }
+                      placeholder="RemarkName (e.g. invoice, tier, provenance)"
+                      className="w-2/5 rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-white"
+                    />
+                    <input
+                      type="text"
+                      disabled={row.remove}
+                      value={row.value}
+                      onChange={(e) =>
+                        setRemarkRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
+                        )
+                      }
+                      placeholder={row.remove ? '(Will delete remark)' : 'RemarkValue (UTF-8)'}
+                      className="flex-1 rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-white disabled:opacity-40"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setRemarkRows((prev) => prev.filter((_, i) => i !== idx))}
+                      className="p-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-400 hover:text-rose-300"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-4 text-[10px] text-slate-400">
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={row.immutable}
+                        onChange={(e) =>
+                          setRemarkRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, immutable: e.target.checked } : r))
+                          )
+                        }
+                      />
+                      tfImmutable (Permanent — cannot be edited or deleted)
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={row.remove}
+                        onChange={(e) =>
+                          setRemarkRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, remove: e.target.checked } : r))
+                          )
+                        }
+                      />
+                      Delete Mutable Remark
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              disabled={
+                !activeAccount ||
+                activeAccount.kind === 'watch-only' ||
+                remarkObjectId.trim().length < 64
+              }
+              onClick={() =>
+                activeAccount &&
+                void openTxConfirmModal(activeAccount.id, {
+                  kind: 'SetRemarks',
+                  account: activeAccount.address,
+                  objectId: remarkObjectId.trim(),
+                  remarks: remarkRows
+                    .filter((r) => r.name.trim().length > 0)
+                    .map((r) => ({
+                      name: r.name.trim(),
+                      value: r.remove ? undefined : r.value,
+                      immutable: r.immutable,
+                      remove: r.remove,
+                    })),
+                })
+              }
+              className="w-full py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/60 text-xs font-semibold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
+            >
+              Preview &amp; Sign `SetRemarks` (XLS-56)
+            </button>
+          </div>
+
+          <div className="xl:col-span-5 hud-panel rounded-2xl p-4 space-y-3 text-xs text-slate-300">
+            <h4 className="font-mono text-xs uppercase tracking-wider text-amber-300">
+              What Can You Tag With XLS-56 Remarks?
+            </h4>
+            <ul className="space-y-2 list-disc list-inside text-slate-400 leading-relaxed">
+              <li>
+                <strong className="text-slate-200">AccountRoot:</strong> Attach verified role tags, treasury labels, or
+                public metadata directly on your account.
+              </li>
+              <li>
+                <strong className="text-slate-200">URITokens (XLS-35):</strong> Stamp immutable provenance, grading
+                scores, or edition notes onto minted collectibles.
+              </li>
+              <li>
+                <strong className="text-slate-200">TrustLines &amp; Escrows:</strong> Attach on-ledger invoice numbers
+                or compliance statuses visible automatically in the Deep Inspector Drawer.
+              </li>
+            </ul>
           </div>
         </div>
       )}

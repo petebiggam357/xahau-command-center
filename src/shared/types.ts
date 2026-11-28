@@ -815,8 +815,9 @@ export type WalletTxIntent =
   | {
       kind: 'SetHook';
       account: string;
-      mode: 'install' | 'delete';
+      mode: 'install' | 'reference' | 'delete';
       createCodeHex?: string;
+      hookHashHex?: string;
       hookOnHex?: string;
       hookNamespaceHex?: string;
       override?: boolean;
@@ -830,6 +831,17 @@ export type WalletTxIntent =
       startTimeUnixMs?: number;
       repeatCount?: number;
       delaySeconds?: number;
+    }
+  | {
+      kind: 'SetRemarks';
+      account: string;
+      objectId: string;
+      remarks: Array<{
+        name: string;
+        value?: string;
+        immutable?: boolean;
+        remove?: boolean;
+      }>;
     };
 
 export interface TxPreflightPreview {

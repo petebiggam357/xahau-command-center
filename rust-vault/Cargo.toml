@@ -1,6 +1,6 @@
 [package]
 name = "xahau-vault-sidecar"
-version = "0.0.2-alpha"
+version = "0.0.3-alpha"
 edition = "2021"
 description = "Process-isolated Rust cryptographic vault and Xahau transaction signer (Argon2id + AES-256-GCM + Zeroize)"
 license = "MIT"

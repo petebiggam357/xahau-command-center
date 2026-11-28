@@ -240,12 +240,13 @@ export function classifyTransaction(tx: Record<string, unknown>): {
     };
   }
 
-  // Xahau Native Balance Rewards, Governance Game & Burn2Mint Import
+  // Xahau Native Balance Rewards, Governance Game, Remarks & Burn2Mint Import
   if (
     txType === 'ClaimReward' ||
     txType === 'GenesisMint' ||
     txType === 'UNLReport' ||
-    txType === 'Import'
+    txType === 'Import' ||
+    txType === 'SetRemarks'
   ) {
     return {
       category: 'mpt',
@@ -256,7 +257,9 @@ export function classifyTransaction(tx: Record<string, unknown>): {
             ? 'GenesisMint'
             : txType === 'UNLReport'
               ? 'UNL Report'
-              : 'Burn2Mint Import',
+              : txType === 'SetRemarks'
+                ? 'SetRemarks (XLS-56)'
+                : 'Burn2Mint Import',
       amountXrpEstimate: txType === 'GenesisMint' ? 50 : 15,
     };
   }

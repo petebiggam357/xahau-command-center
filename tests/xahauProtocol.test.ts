@@ -12,11 +12,18 @@ import type { XrplStreamManager } from '../electron/xrplStream';
 import { NETWORK_PRESETS } from '../src/shared/networks';
 import { generateRippledConfigBundle } from '../src/shared/studioUtils';
 import {
+  accountIdHexToClassicAddress,
+  classicAddressToAccountIdHex,
   computeBalanceRewardStatus,
+  computeHookHeartbeat,
   computeHookOnBitmask,
   computeOrderbookMidPrice,
   decodeHookExecutions,
   decodeHookOnBitmask,
+  decodeHookStateEntries,
+  decodeObjectRemarks,
+  decodeXflFloat,
+  encodeXflFloat,
   parseGovernanceSummary,
   XAHAU_REWARD_DELAY_SEC,
 } from '../src/shared/xahauUtils';
@@ -373,5 +380,139 @@ describe('XAHAU Command Center v0.0.1-alpha Native Protocol Suite', () => {
     expect(gov?.networkId).toBe(21337);
     expect(gov?.activeValidators).toHaveLength(1);
     expect(gov?.activeValidators[0].account).toBe(TEST_DEST);
+  });
+
+  it('builds and binary-encodes SetHook HookHash reference installs and XLS-56 SetRemarks via xahau codec', () => {
+    const refHook = buildXrplTransactionFromIntent({
+      kind: 'SetHook',
+      account: TEST_ACCOUNT,
+      mode: 'reference',
+      hookHashHex: 'F'.repeat(64),
+      hookOnHex: computeHookOnBitmask(['Payment', 'SetRemarks']),
+      hookNamespaceHex: '2'.repeat(64),
+      override: true,
+      hookParameters: [{ name: 'PCT', value: '5' }],
+    });
+    expect(refHook.tx.TransactionType).toBe('SetHook');
+    const encodedRef = encodeForSigning({
+      ...refHook.tx,
+      NetworkID: 21337,
+      Sequence: 5,
+      Fee: '12',
+      SigningPubKey: 'ED' + '00'.repeat(32),
+    } as never);
+    expect(encodedRef.length).toBeGreaterThan(20);
+
+    const remarksTx = buildXrplTransactionFromIntent({
+      kind: 'SetRemarks',
+      account: TEST_ACCOUNT,
+      objectId: 'E'.repeat(64),
+      remarks: [
+        { name: 'invoice', value: 'INV-2026-01', immutable: false },
+        { name: 'provenance', value: 'verified', immutable: true },
+      ],
+    });
+    expect(remarksTx.tx.TransactionType).toBe('SetRemarks');
+    const encodedRemarks = encodeForSigning({
+      ...remarksTx.tx,
+      NetworkID: 21337,
+      Sequence: 6,
+      Fee: '12',
+      SigningPubKey: 'ED' + '00'.repeat(32),
+    } as never);
+    expect(encodedRemarks.length).toBeGreaterThan(20);
+  });
+
+  it('round-trips Xahau XFL 64-bit floats in both Big-Endian and Little-Endian hex', () => {
+    const enc = encodeXflFloat('12.5');
+    expect(enc.ok).toBe(true);
+    expect(enc.hexBE?.length).toBe(16);
+    expect(enc.hexLE?.length).toBe(16);
+
+    const decBe = decodeXflFloat(enc.hexBE!, false);
+    expect(decBe.ok).toBe(true);
+    expect(decBe.value).toBe('12.5');
+
+    const decLe = decodeXflFloat(enc.hexLE!, true);
+    expect(decLe.ok).toBe(true);
+    expect(decLe.value).toBe('12.5');
+
+    const neg = encodeXflFloat('-0.0025');
+    expect(neg.ok).toBe(true);
+    expect(decodeXflFloat(neg.hexBE!, false).value).toBe('-0.0025');
+
+    const zero = encodeXflFloat('0');
+    expect(zero.hexBE).toBe('0000000000000000');
+    expect(decodeXflFloat('0000000000000000').value).toBe('0');
+  });
+
+  it('converts classic Xahau r-addresses to 20-byte AccountID hex and back cleanly', () => {
+    const genesisHex = classicAddressToAccountIdHex(TEST_ACCOUNT);
+    expect(genesisHex).toBe('B5F762798A53D543A014CAF8B297CFF8F2F937E8');
+    expect(accountIdHexToClassicAddress(genesisHex!)).toBe(TEST_ACCOUNT);
+
+    const destHex = classicAddressToAccountIdHex(TEST_DEST);
+    expect(destHex?.length).toBe(40);
+    expect(accountIdHexToClassicAddress(destHex!)).toBe(TEST_DEST);
+    expect(classicAddressToAccountIdHex('rInvalidChecksum1234567890')).toBeNull();
+  });
+
+  it('decodes HookState entries (UTF-8, r-address, XFL), XLS-56 Remarks, and live Hook Heartbeat', () => {
+    const destHex = classicAddressToAccountIdHex(TEST_DEST)!;
+    const xflLe = encodeXflFloat('42.5').hexLE!;
+
+    const states = decodeHookStateEntries({
+      namespace_entries: [
+        { HookStateKey: utf8ToHex('treasury').padStart(64, '0'), HookStateData: destHex },
+        { HookStateKey: utf8ToHex('rate').padStart(64, '0'), HookStateData: xflLe },
+      ],
+    });
+    expect(states).toHaveLength(2);
+    expect(states[0].keyDecoded).toBe('treasury');
+    expect(states[0].dataKind).toBe('address');
+    expect(states[0].dataDecoded).toBe(TEST_DEST);
+    expect(states[1].dataKind).toBe('xfl');
+    expect(states[1].dataDecoded).toContain('42.5');
+
+    const remarks = decodeObjectRemarks({
+      account_data: {
+        Remarks: [
+          { Remark: { RemarkName: utf8ToHex('tier'), RemarkValue: utf8ToHex('gold'), Flags: 1 } },
+        ],
+      },
+    });
+    expect(remarks).toHaveLength(1);
+    expect(remarks[0].name).toBe('tier');
+    expect(remarks[0].value).toBe('gold');
+    expect(remarks[0].immutable).toBe(true);
+
+    const hb = computeHookHeartbeat([
+      {
+        id: '1',
+        hash: '1'.repeat(64),
+        txType: 'Invoke',
+        category: 'amm',
+        account: TEST_ACCOUNT,
+        amountDisplay: 'Hook Invoke',
+        amountXrpEstimate: 25,
+        feeDrops: 12,
+        validated: true,
+        timestamp: Date.now(),
+        isWhale: false,
+        raw: {
+          EmitDetails: { EmitParentTxnID: '9'.repeat(64) },
+          meta: {
+            HookExecutions: [
+              { HookExecution: { HookAccount: TEST_DEST, HookHash: 'A'.repeat(64), HookResult: 3 } },
+              { HookExecution: { HookAccount: TEST_ACCOUNT, HookHash: 'B'.repeat(64), HookResult: 1 } },
+            ],
+          },
+        },
+      },
+    ]);
+    expect(hb.acceptCount).toBe(1);
+    expect(hb.rollbackCount).toBe(1);
+    expect(hb.emittedTxCount).toBe(1);
+    expect(hb.hookConfigCount).toBe(1);
   });
 });

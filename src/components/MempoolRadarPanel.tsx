@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, AlertTriangle, Layers, Radio } from 'lucide-react';
+import { Activity, AlertTriangle, Cpu, Layers, Radio } from 'lucide-react';
 import { getXrplBridge } from '../services/xrplBridge';
 import {
   computeMempoolSummary,
   type FeeRpcMetrics,
   parseFeeRpcResponse,
 } from '../shared/v024Utils';
+import { computeHookHeartbeat } from '../shared/xahauUtils';
 import { formatCompactNumber, shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 
@@ -44,6 +45,8 @@ export const MempoolRadarPanel: React.FC = () => {
     () => computeMempoolSummary(transactions, feeMetrics),
     [transactions, feeMetrics]
   );
+
+  const hookHeartbeat = useMemo(() => computeHookHeartbeat(transactions), [transactions]);
 
   const badgeClass =
     summary.pressureLevel === 'congested'
@@ -135,6 +138,48 @@ export const MempoolRadarPanel: React.FC = () => {
             />
           </div>
         </div>
+      </div>
+
+      {/* Live Layer-1 Hooks & Cron Heartbeat Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-slate-950/75 border border-amber-400/20 font-mono text-[10px]">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1 text-amber-300 font-semibold uppercase tracking-wider">
+            <Cpu className="w-3 h-3" />
+            L1 Hook Heartbeat
+          </span>
+          <span className="text-emerald-300">
+            ACCEPT: <strong className="tabular-nums">{hookHeartbeat.acceptCount}</strong>
+          </span>
+          <span className={hookHeartbeat.rollbackCount > 0 ? 'text-rose-300' : 'text-slate-400'}>
+            ROLLBACK: <strong className="tabular-nums">{hookHeartbeat.rollbackCount}</strong>
+          </span>
+          <span className="text-violet-300">
+            EMITTED: <strong className="tabular-nums">{hookHeartbeat.emittedTxCount}</strong>
+          </span>
+          <span className="text-cyan-300">
+            CRON / SETHOOK: <strong className="tabular-nums">{hookHeartbeat.cronTxCount + hookHeartbeat.hookConfigCount}</strong>
+          </span>
+        </div>
+
+        {hookHeartbeat.recentHookTxHashes.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1">
+            {hookHeartbeat.recentHookTxHashes.slice(0, 3).map((item) => (
+              <button
+                key={item.hash}
+                type="button"
+                onClick={() => void inspectQuery(item.hash)}
+                className={`px-1.5 py-0.5 rounded border text-[9px] transition-colors ${
+                  item.isRollback
+                    ? 'bg-rose-500/15 border-rose-400/40 text-rose-200 hover:bg-rose-500/25'
+                    : 'bg-amber-500/10 border-amber-400/30 text-amber-200 hover:border-amber-300'
+                }`}
+                title={`Inspect ${item.txType} (${item.hash})`}
+              >
+                {item.label} • {item.hash.slice(0, 6)}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {expanded && (

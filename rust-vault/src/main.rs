@@ -45,7 +45,7 @@ fn parse_vault_dir() -> PathBuf {
 
 fn handle_request(engine: &mut RustVaultEngine, req: RpcRequest) -> RpcResponse {
     let res: Result<Value, String> = match req.method.as_str() {
-        "ping" => Ok(json!({ "pong": true, "pid": std::process::id(), "version": "0.0.2-alpha" })),
+        "ping" => Ok(json!({ "pong": true, "pid": std::process::id(), "version": "0.0.3-alpha" })),
         "status" => Ok(serde_json::to_value(engine.get_status()).unwrap()),
         "setup" => {
             let pass = req.params["passphrase"].as_str().unwrap_or("");

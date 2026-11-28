@@ -1249,10 +1249,6 @@ export function buildXrplTransactionFromIntent(intent: WalletTxIntent): {
         };
       }
 
-      const wasmHex = (intent.createCodeHex ?? '').trim().replace(/^0x/i, '').toUpperCase();
-      if (!wasmHex || wasmHex.length < 8 || wasmHex.length % 2 !== 0 || !/^[0-9A-F]+$/.test(wasmHex)) {
-        throw new Error('CreateCode must be a valid even-length hex-encoded WebAssembly (.wasm) binary');
-      }
       const hookOnHex = (intent.hookOnHex ?? 'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF7FFFFFFFFFFFFFFFFFFFFFFFF')
         .trim()
         .replace(/^0x/i, '')
@@ -1269,30 +1265,63 @@ export function buildXrplTransactionFromIntent(intent: WalletTxIntent): {
       }
 
       const flags = (intent.override !== false ? 1 : 0) | (intent.deleteNamespace ? 2 : 0);
+
+      const formattedParams =
+        intent.hookParameters && intent.hookParameters.length > 0
+          ? intent.hookParameters
+              .filter((p) => p.name.trim().length > 0)
+              .map((p) => ({
+                HookParameter: {
+                  HookParameterName: utf8ToHex(p.name.trim()),
+                  HookParameterValue:
+                    /^[0-9A-Fa-f]+$/.test(p.value.trim()) && p.value.trim().length % 2 === 0 && p.value.trim().length > 0
+                      ? p.value.trim().toUpperCase()
+                      : utf8ToHex(p.value.trim()),
+                },
+              }))
+          : [];
+
+      if (intent.mode === 'reference') {
+        const refHash = (intent.hookHashHex ?? '').trim().replace(/^0x/i, '').toUpperCase();
+        if (!/^[0-9A-F]{64}$/.test(refHash)) {
+          throw new Error('HookHash must be a 64-character uppercase hex SHA-512Half of an on-ledger HookDefinition');
+        }
+        const hookEntry: Record<string, unknown> = {
+          HookHash: refHash,
+          HookOn: hookOnHex,
+          HookNamespace: hookNamespaceHex,
+          ...(flags > 0 ? { Flags: flags } : {}),
+          ...(formattedParams.length > 0 ? { HookParameters: formattedParams } : {}),
+        };
+        return {
+          tx: {
+            TransactionType: 'SetHook',
+            Account: intent.account,
+            Hooks: [{ Hook: hookEntry }],
+          },
+          summaryLines: [
+            { label: 'Action', value: 'Reference-Install Existing Hook (`SetHook` via HookHash)' },
+            { label: 'HookHash', value: `${refHash.slice(0, 16)}…` },
+            { label: 'Namespace', value: `${hookNamespaceHex.slice(0, 16)}…` },
+            { label: 'Parameters', value: `${formattedParams.length} HookParameter(s)` },
+            { label: 'Override Flag', value: flags & 1 ? 'hsfOverride ON' : 'Create Only' },
+          ],
+        };
+      }
+
+      const wasmHex = (intent.createCodeHex ?? '').trim().replace(/^0x/i, '').toUpperCase();
+      if (!wasmHex || wasmHex.length < 8 || wasmHex.length % 2 !== 0 || !/^[0-9A-F]+$/.test(wasmHex)) {
+        throw new Error('CreateCode must be a valid even-length hex-encoded WebAssembly (.wasm) binary');
+      }
+
       const hookEntry: Record<string, unknown> = {
         CreateCode: wasmHex,
         HookOn: hookOnHex,
         HookNamespace: hookNamespaceHex,
         HookApiVersion: 0,
         ...(flags > 0 ? { Flags: flags } : {}),
+        ...(formattedParams.length > 0 ? { HookParameters: formattedParams } : {}),
       };
-
-      if (intent.hookParameters && intent.hookParameters.length > 0) {
-        const params = intent.hookParameters
-          .filter((p) => p.name.trim().length > 0)
-          .map((p) => ({
-            HookParameter: {
-              HookParameterName: utf8ToHex(p.name.trim()),
-              HookParameterValue:
-                /^[0-9A-Fa-f]+$/.test(p.value.trim()) && p.value.trim().length % 2 === 0
-                  ? p.value.trim().toUpperCase()
-                  : utf8ToHex(p.value.trim()),
-            },
-          }));
-        if (params.length > 0) {
-          hookEntry.HookParameters = params;
-        }
-      }
 
       const hookHashPreview = crypto
         .createHash('sha512')
@@ -1352,6 +1381,42 @@ export function buildXrplTransactionFromIntent(intent: WalletTxIntent): {
           { label: 'First Run', value: new Date(startMs).toLocaleString() },
           { label: 'Repeat Count', value: `${repeatCount} execution(s)` },
           { label: 'Delay Interval', value: `${delaySeconds.toLocaleString()} seconds` },
+        ],
+      };
+    }
+
+    case 'SetRemarks': {
+      const objectId = intent.objectId.trim().replace(/^0x/i, '').toUpperCase();
+      if (!/^[0-9A-F]{64}$/.test(objectId)) {
+        throw new Error('ObjectID must be a 64-character uppercase hex Ledger Object index');
+      }
+      const cleaned = intent.remarks.filter((r) => r.name.trim().length > 0);
+      if (cleaned.length === 0) {
+        throw new Error('Provide at least one Remark entry');
+      }
+      const remarksArr = cleaned.map((r) => {
+        const entry: Record<string, unknown> = {
+          RemarkName: utf8ToHex(r.name.trim()),
+        };
+        if (!r.remove && r.value !== undefined && r.value.trim().length > 0) {
+          entry.RemarkValue = utf8ToHex(r.value.trim());
+        }
+        if (r.immutable) {
+          entry.Flags = 1; // tfImmutable
+        }
+        return { Remark: entry };
+      });
+      return {
+        tx: {
+          TransactionType: 'SetRemarks',
+          Account: intent.account,
+          ObjectID: objectId,
+          Remarks: remarksArr,
+        },
+        summaryLines: [
+          { label: 'Action', value: 'Attach / Update Ledger Remarks (`SetRemarks` / XLS-56)' },
+          { label: 'Target ObjectID', value: `${objectId.slice(0, 16)}…` },
+          { label: 'Remarks Count', value: `${remarksArr.length} key-value pair(s)` },
         ],
       };
     }

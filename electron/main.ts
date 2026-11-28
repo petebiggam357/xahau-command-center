@@ -47,7 +47,7 @@ import { WalletVaultService } from './walletVaultService';
 import { XrplStreamManager } from './xrplStream';
 import type { AgentProviderId, LedgerSnapshot } from '../src/shared/types';
 
-const APP_VERSION = '0.0.2-alpha';
+const APP_VERSION = '0.0.3-alpha';
 const GITHUB_OWNER = 'petebiggam357';
 const GITHUB_REPO = 'xahau-command-center';
 const LEDGER_USB_VENDOR_ID = 0x2c97;
