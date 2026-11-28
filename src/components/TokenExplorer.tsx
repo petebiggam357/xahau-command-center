@@ -4,7 +4,6 @@ import {
   ArrowLeftRight,
   BellPlus,
   Coins,
-  Droplets,
   Lock,
   Plus,
   Radio,
@@ -17,8 +16,6 @@ import {
 } from 'lucide-react';
 import { canonicalTokenKey, parseTokenQueryInput } from '../shared/tokenDiscoveryUtils';
 import type { TokenRecord } from '../shared/types';
-import { computeClobVsAmmSpread } from '../shared/v023Utils';
-import { simulateAmmLpYield } from '../shared/v024Utils';
 import {
   decodeCurrencyCode,
   encodeCurrencyCode,
@@ -70,13 +67,7 @@ export const TokenExplorer: React.FC = () => {
   const [customIssuer, setCustomIssuer] = useState('');
   const [customError, setCustomError] = useState<string | null>(null);
 
-  // Track 2: XLS-30 AMM Impermanent Loss & LP Yield Simulator state
-  const [simDepositXrp, setSimDepositXrp] = useState(2500);
-  const [simPriceChangePct, setSimPriceChangePct] = useState(50);
-  const [simDailyVolXrp, setSimDailyVolXrp] = useState(120_000);
-  const [simHoldingDays, setSimHoldingDays] = useState(90);
-
-  // Debounced full-ledger remote search across 100,000+ Xahau Directory tokens + on-ledger RPC
+  // Debounced full-ledger remote search across Xahau tokens + on-ledger RPC
   useEffect(() => {
     const clean = query.trim();
     if (clean.length < 2) {
@@ -89,30 +80,17 @@ export const TokenExplorer: React.FC = () => {
     return () => clearTimeout(timer);
   }, [query, searchLedgerTokens, clearTokenSearch]);
 
-  const spreadReport = useMemo(
-    () => (tokenOnLedgerReport ? computeClobVsAmmSpread(tokenOnLedgerReport) : null),
-    [tokenOnLedgerReport]
-  );
-
-  const lpSimResult = useMemo(() => {
-    const xrpReserve = tokenOnLedgerReport?.amm?.asset1Numeric ?? 50_000;
-    const feeBps = spreadReport?.ammTradingFeeBps ?? 30;
-    return simulateAmmLpYield({
-      depositXrpTotal: simDepositXrp,
-      poolTvlXrp: xrpReserve * 2,
-      dailyVolumeXrp: simDailyVolXrp,
-      tradingFeeBps: feeBps,
-      priceChangePct: simPriceChangePct,
-      holdingDays: simHoldingDays,
-    });
-  }, [
-    tokenOnLedgerReport,
-    spreadReport,
-    simDepositXrp,
-    simPriceChangePct,
-    simDailyVolXrp,
-    simHoldingDays,
-  ]);
+  const clobSummary = useMemo(() => {
+    if (!tokenOnLedgerReport) return null;
+    const bestBid = tokenOnLedgerReport.bids[0]?.price ?? null;
+    const bestAsk = tokenOnLedgerReport.asks[0]?.price ?? null;
+    const mid = bestBid !== null && bestAsk !== null ? (bestBid + bestAsk) / 2 : bestBid ?? bestAsk;
+    const spreadPct =
+      bestBid !== null && bestAsk !== null && bestBid > 0
+        ? ((bestAsk - bestBid) / bestBid) * 100
+        : null;
+    return { bestBid, bestAsk, mid, spreadPct };
+  }, [tokenOnLedgerReport]);
 
   const pinnedKeySet = useMemo(
     () => new Set(pinnedTokens.map((t) => canonicalTokenKey(t.currencyRaw || t.currency, t.issuer))),
@@ -645,10 +623,10 @@ export const TokenExplorer: React.FC = () => {
           <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300">
-                On-Ledger Issuer, DEX &amp; AMM Verification
+                On-Ledger Issuer &amp; Xahau CLOB DEX Verification
               </h3>
               <p className="text-[11px] text-slate-400">
-                Queried directly from connected Xahau node (`account_info`, `book_offers`, `amm_info`)
+                Queried directly from connected Xahau node (`account_info`, `gateway_balances`, `book_offers`)
               </p>
             </div>
           </div>
@@ -658,13 +636,13 @@ export const TokenExplorer: React.FC = () => {
               <Coins className="w-8 h-8 mb-2 opacity-40" />
               <p className="text-xs font-mono">Select any token on the left to verify live on-ledger state</p>
               <p className="text-[11px] text-slate-500 mt-1">
-                Checks Blackhole status, GlobalFreeze, Clawback flags, live DEX depth &amp; AMM pool reserves
+                Checks Blackhole status, GlobalFreeze, Clawback flags &amp; live Xahau CLOB DEX orderbook depth
               </p>
             </div>
           ) : tokenReportLoading ? (
             <div className="flex-1 flex items-center justify-center py-16 text-xs font-mono text-cyan-300">
               <RefreshCw className="w-4 h-4 animate-spin mr-2" />
-              Querying on-ledger issuer flags, orderbook &amp; AMM pool...
+              Querying on-ledger issuer flags &amp; CLOB orderbook...
             </div>
           ) : tokenOnLedgerReport ? (
             <div className="space-y-4 overflow-y-auto max-h-[500px] pr-1">
@@ -755,98 +733,44 @@ export const TokenExplorer: React.FC = () => {
                 </div>
               </div>
 
-              {/* AMM Pool Card */}
-              <div className="rounded-xl p-3 bg-violet-500/10 border border-violet-400/30">
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-violet-300">
-                    <Droplets className="w-3.5 h-3.5" />
-                    XAH / {tokenOnLedgerReport.currency} AMM Pool
-                  </div>
-                  {tokenOnLedgerReport.amm && (
-                    <span className="text-[10px] font-mono text-violet-200">
-                      Fee: {tokenOnLedgerReport.amm.tradingFeeBps.toFixed(2)}%
-                    </span>
-                  )}
-                </div>
-                {tokenOnLedgerReport.amm ? (
-                  <div className="grid grid-cols-2 gap-2 font-mono text-xs">
-                    <div>
-                      <div className="text-[10px] text-slate-400">Reserve 1</div>
-                      <div className="text-white">{tokenOnLedgerReport.amm.asset1Amount}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-400">Reserve 2</div>
-                      <div className="text-emerald-300">{tokenOnLedgerReport.amm.asset2Amount}</div>
-                    </div>
-                    <div className="col-span-2 text-[10px] text-slate-400">
-                      LP Supply: {tokenOnLedgerReport.amm.lpTokenSupply} • Pool:{' '}
-                      {shortenAddress(tokenOnLedgerReport.amm.account, 8, 5)}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-xs font-mono text-slate-400">
-                    No active XAH/{tokenOnLedgerReport.currency} AMM pool found on this network.
-                  </div>
-                )}
-              </div>
-
-              {/* Live CLOB vs. AMM Spread & Liquidity Radar */}
-              {spreadReport && (
-                <div className="rounded-xl p-3 bg-cyan-500/10 border border-cyan-400/30 space-y-2">
+              {/* Xahau Native CLOB DEX Orderbook Summary */}
+              {clobSummary && (
+                <div className="rounded-xl p-3 bg-cyan-500/10 border border-cyan-400/30 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-cyan-300">
                       <ArrowLeftRight className="w-3.5 h-3.5" />
-                      CLOB vs. AMM Spread Radar
+                      Xahau Native CLOB Orderbook ({tokenOnLedgerReport.currency} / XAH)
                     </div>
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold border ${
-                        spreadReport.cheaperVenue === 'AMM'
-                          ? 'bg-violet-500/20 border-violet-400/40 text-violet-200'
-                          : spreadReport.cheaperVenue === 'CLOB'
-                            ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
-                            : spreadReport.cheaperVenue === 'PARITY'
-                              ? 'bg-cyan-500/20 border-cyan-400/40 text-cyan-200'
-                              : 'bg-slate-900 border-slate-700 text-slate-400'
-                      }`}
-                    >
-                      {spreadReport.cheaperVenue === 'INSUFFICIENT_DATA'
-                        ? 'SINGLE VENUE'
-                        : spreadReport.cheaperVenue === 'PARITY'
-                          ? 'PARITY'
-                          : `${spreadReport.cheaperVenue} CHEAPER`}
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold border bg-emerald-500/15 border-emerald-400/40 text-emerald-200">
+                      {tokenOnLedgerReport.bids.length} Bids • {tokenOnLedgerReport.asks.length} Asks
                     </span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 font-mono text-xs">
                     <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2">
-                      <div className="text-[10px] text-slate-400">CLOB Mid</div>
-                      <div className="text-white font-semibold tabular-nums">
-                        {spreadReport.clobMidPriceXrp !== null
-                          ? `${spreadReport.clobMidPriceXrp.toPrecision(4)} XAH`
-                          : '—'}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2">
-                      <div className="text-[10px] text-slate-400">AMM Spot</div>
-                      <div className="text-violet-300 font-semibold tabular-nums">
-                        {spreadReport.ammSpotPriceXrp !== null
-                          ? `${spreadReport.ammSpotPriceXrp.toPrecision(4)} XAH`
-                          : '—'}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2">
-                      <div className="text-[10px] text-slate-400">Spread / LP Fee</div>
+                      <div className="text-[10px] text-slate-400">Best Bid</div>
                       <div className="text-emerald-300 font-semibold tabular-nums">
-                        {spreadReport.absSpreadPct !== null ? `${spreadReport.absSpreadPct.toFixed(2)}%` : '—'}
-                        {spreadReport.ammTradingFeeBps !== null
-                          ? ` • ${spreadReport.ammTradingFeeBps.toFixed(0)} bps`
-                          : ''}
+                        {clobSummary.bestBid !== null ? `${clobSummary.bestBid.toPrecision(4)} XAH` : '—'}
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2">
+                      <div className="text-[10px] text-slate-400">Best Ask</div>
+                      <div className="text-rose-300 font-semibold tabular-nums">
+                        {clobSummary.bestAsk !== null ? `${clobSummary.bestAsk.toPrecision(4)} XAH` : '—'}
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2">
+                      <div className="text-[10px] text-slate-400">Bid/Ask Spread</div>
+                      <div className="text-cyan-200 font-semibold tabular-nums">
+                        {clobSummary.spreadPct !== null ? `${clobSummary.spreadPct.toFixed(2)}%` : '—'}
                       </div>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[11px] font-mono text-slate-300">{spreadReport.summary}</span>
+                    <span className="text-[11px] font-mono text-slate-300">
+                      Trade directly on Xahau&apos;s built-in on-ledger CLOB DEX with zero protocol LP fees.
+                    </span>
                     <button
                       type="button"
                       onClick={() =>
@@ -858,130 +782,13 @@ export const TokenExplorer: React.FC = () => {
                       }
                       className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-[11px] font-mono text-cyan-200 hover:bg-cyan-500/30 shrink-0"
                     >
-                      Swap / Provide LP →
+                      Trade on Xahau DEX →
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Track 2: XLS-30 AMM Impermanent Loss & LP Yield Simulator */}
-              <div className="rounded-xl p-3 bg-emerald-500/5 border border-emerald-400/25 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="text-[11px] font-mono uppercase text-emerald-300">
-                    XLS-30 AMM Impermanent Loss &amp; LP Yield Simulator
-                  </div>
-                  <span className="text-[10px] font-mono text-slate-400">
-                    Est. APR: <strong className="text-emerald-300">{lpSimResult.estimatedAprPct}%</strong>
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5 font-mono text-[10px]">
-                  <label className="space-y-1">
-                    <div className="flex justify-between text-slate-400">
-                      <span>Deposit (XAH)</span>
-                      <span className="text-white">{simDepositXrp.toLocaleString()}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={100}
-                      max={50000}
-                      step={100}
-                      value={simDepositXrp}
-                      onChange={(e) => setSimDepositXrp(Number(e.target.value))}
-                      className="w-full accent-emerald-400"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <div className="flex justify-between text-slate-400">
-                      <span>Price Move</span>
-                      <span className={simPriceChangePct >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
-                        {simPriceChangePct >= 0 ? `+${simPriceChangePct}%` : `${simPriceChangePct}%`}
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={-80}
-                      max={400}
-                      step={5}
-                      value={simPriceChangePct}
-                      onChange={(e) => setSimPriceChangePct(Number(e.target.value))}
-                      className="w-full accent-cyan-400"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <div className="flex justify-between text-slate-400">
-                      <span>24h Pool Vol (XAH)</span>
-                      <span className="text-cyan-300">{formatCompactNumber(simDailyVolXrp)}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={5000}
-                      max={2000000}
-                      step={5000}
-                      value={simDailyVolXrp}
-                      onChange={(e) => setSimDailyVolXrp(Number(e.target.value))}
-                      className="w-full accent-violet-400"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <div className="flex justify-between text-slate-400">
-                      <span>Horizon</span>
-                      <span className="text-white">{simHoldingDays}d</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={7}
-                      max={365}
-                      step={1}
-                      value={simHoldingDays}
-                      onChange={(e) => setSimHoldingDays(Number(e.target.value))}
-                      className="w-full accent-amber-400"
-                    />
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
-                  <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2">
-                    <div className="text-[9px] text-slate-400">Impermanent Loss</div>
-                    <div className="text-amber-300 font-bold tabular-nums">
-                      {lpSimResult.impermanentLossPct}% ({lpSimResult.impermanentLossXrp.toFixed(1)} XAH)
-                    </div>
-                  </div>
-                  <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2">
-                    <div className="text-[9px] text-slate-400">Fee Yield ({simHoldingDays}d)</div>
-                    <div className="text-emerald-300 font-bold tabular-nums">
-                      +{lpSimResult.projectedFeeYieldXrp.toFixed(1)} XAH
-                    </div>
-                  </div>
-                  <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2">
-                    <div className="text-[9px] text-slate-400">Net vs. HODL</div>
-                    <div
-                      className={`font-bold tabular-nums ${
-                        lpSimResult.netVsHodlXrp >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                      }`}
-                    >
-                      {lpSimResult.netVsHodlXrp >= 0 ? '+' : ''}
-                      {lpSimResult.netVsHodlXrp.toFixed(1)} XAH
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-[10px] font-mono text-slate-400 flex justify-between">
-                  <span>Pool Share: {lpSimResult.poolSharePct.toFixed(3)}%</span>
-                  <span>
-                    IL Break-Even:{' '}
-                    <strong className="text-cyan-200">
-                      {lpSimResult.breakEvenDays === null
-                        ? '∞'
-                        : lpSimResult.breakEvenDays === 0
-                          ? 'Immediate'
-                          : `${lpSimResult.breakEvenDays} days`}
-                    </strong>
-                  </span>
-                </div>
-              </div>
-
-              {/* Interactive CLOB Depth Wall & AMM Constant-Product Curve Canvas */}
+              {/* Interactive CLOB Depth Wall Canvas */}
               <DexDepthCanvas
                 currencyLabel={tokenOnLedgerReport.currency}
                 bids={tokenOnLedgerReport.bids}

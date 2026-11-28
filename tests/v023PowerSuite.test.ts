@@ -11,7 +11,7 @@ import {
 describe('v0.2.3-beta Track 1: RPC Playground Presets & JSON Validator', () => {
   it('provides at least 8 valid rippled RPC presets', () => {
     expect(RPC_PLAYGROUND_PRESETS.length).toBeGreaterThanOrEqual(8);
-    expect(RPC_PLAYGROUND_PRESETS.some((p) => p.command === 'amm_info')).toBe(true);
+    expect(RPC_PLAYGROUND_PRESETS.some((p) => p.command === 'unl_report')).toBe(true);
     expect(RPC_PLAYGROUND_PRESETS.some((p) => p.command === 'account_objects')).toBe(true);
   });
 

@@ -1,874 +1,606 @@
 import React, { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  CheckCircle2,
+  Award,
+  Code2,
+  Cpu,
+  ExternalLink,
   Landmark,
-  Layers,
+  Play,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
-  Sliders,
+  Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { getXrplBridge } from '../services/xrplBridge';
-import {
-  getVaultLendingAmendmentStatus,
-  isValidLedgerObjectHex,
-  type ParsedVaultSnapshot,
-  parseVaultInfoRpc,
-  simulateVaultYieldAndWaterfall,
-} from '../shared/vaultLendingUtils';
 import { shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 
-type VaultTab = 'vaults' | 'lending' | 'simulator' | 'guide';
+type StudioTab = 'rewards' | 'hooks' | 'governance';
+
+const REWARD_RATE_APY = 0.04; // Xahau target ~4% APY native Balance Rewards
 
 export const VaultLendingDeck: React.FC = () => {
-  const amendments = useCommandStore((s) => s.amendments);
-  const streamStatus = useCommandStore((s) => s.streamStatus);
-  const connectNetwork = useCommandStore((s) => s.connectNetwork);
   const vaultStatus = useCommandStore((s) => s.vaultStatus);
   const selectedWalletId = useCommandStore((s) => s.selectedWalletId);
-  const selectWallet = useCommandStore((s) => s.selectWallet);
+  const walletPortfolio = useCommandStore((s) => s.walletPortfolio);
   const openTxConfirmModal = useCommandStore((s) => s.openTxConfirmModal);
   const setActiveTab = useCommandStore((s) => s.setActiveTab);
 
-  const [tab, setTab] = useState<VaultTab>('vaults');
   const activeAccount =
     vaultStatus.accounts.find((a) => a.id === selectedWalletId) ?? vaultStatus.accounts[0] ?? null;
 
-  const amendmentStatus = useMemo(() => getVaultLendingAmendmentStatus(amendments), [amendments]);
+  const [subTab, setSubTab] = useState<StudioTab>('rewards');
 
-  // ============================================================================
-  // Sub-Tab 1: XLS-65 Single Asset Vaults (Create / Deposit / Withdraw / Inspect)
-  // ============================================================================
-  const [vaultAssetCurrency, setVaultAssetCurrency] = useState('RLUSD');
-  const [vaultAssetIssuer, setVaultAssetIssuer] = useState('rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De');
-  const [vaultMaxAssets, setVaultMaxAssets] = useState('1000000');
-  const [vaultPrivate, setVaultPrivate] = useState(false);
-  const [vaultDomainId, setVaultDomainId] = useState('');
-  const [vaultDataText, setVaultDataText] = useState('Institutional Single-Asset Yield Vault');
+  // Balance Rewards Simulator State
+  const [simBalanceXah, setSimBalanceXah] = useState('25000');
+  const [simMonths, setSimMonths] = useState('12');
+  const [simCompound, setSimCompound] = useState(true);
 
-  const [actionVaultId, setActionVaultId] = useState('');
-  const [actionAmount, setActionAmount] = useState('1000');
-  const [actionCurrency, setActionCurrency] = useState('XRP');
-  const [actionIssuer, setActionIssuer] = useState('');
+  // Hook Invoke Builder State
+  const [hookDest, setHookDest] = useState('');
+  const [hookBlobHex, setHookBlobHex] = useState('');
+  const [hookParams, setHookParams] = useState<Array<{ name: string; value: string }>>([
+    { name: 'action', value: 'ping' },
+  ]);
 
-  const [inspectVaultId, setInspectVaultId] = useState('');
+  // Hook & Namespace Inspector State
+  const [inspectAddr, setInspectAddr] = useState('');
+  const [inspectNamespace, setInspectNamespace] = useState('');
   const [inspectLoading, setInspectLoading] = useState(false);
+  const [inspectResult, setInspectResult] = useState<string | null>(null);
   const [inspectError, setInspectError] = useState<string | null>(null);
-  const [inspectedVault, setInspectedVault] = useState<ParsedVaultSnapshot | null>(null);
 
-  const handleInspectVault = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const id = inspectVaultId.trim();
-    if (!isValidLedgerObjectHex(id)) {
-      setInspectError('Enter a valid 64-character hex XLS-65 VaultID.');
+  // Governance / UNL Report State
+  const [govLoading, setGovLoading] = useState(false);
+  const [govReport, setGovReport] = useState<Record<string, unknown> | null>(null);
+  const [govError, setGovError] = useState<string | null>(null);
+
+  const rewardProjection = useMemo(() => {
+    const principal = Math.max(0, Number(simBalanceXah) || 0);
+    const months = Math.max(1, Math.min(120, Math.round(Number(simMonths) || 12)));
+    const monthlyRate = REWARD_RATE_APY / 12;
+    const finalBalance = simCompound
+      ? principal * Math.pow(1 + monthlyRate, months)
+      : principal * (1 + monthlyRate * months);
+    const earnedXah = Math.max(0, finalBalance - principal);
+    const monthlyAvg = earnedXah / months;
+    return { principal, months, finalBalance, earnedXah, monthlyAvg };
+  }, [simBalanceXah, simMonths, simCompound]);
+
+  const handleInspectHooks = async () => {
+    const account = (inspectAddr || activeAccount?.address || '').trim();
+    if (!account) {
+      setInspectError('Enter a Xahau classic r-address to inspect Hooks.');
       return;
     }
     setInspectLoading(true);
     setInspectError(null);
-    setInspectedVault(null);
+    setInspectResult(null);
     try {
-      const res = await getXrplBridge().rpcRequest('vault_info', {
-        vault_id: id,
-        ledger_index: 'validated',
-      });
-      if (res.status === 'error') {
-        setInspectError(String(res.error_message ?? res.error ?? 'Vault query failed'));
-        return;
-      }
-      const parsed = parseVaultInfoRpc(res, id);
-      if (!parsed) {
-        setInspectError('Vault not found on this network (or SingleAssetVault amendment not yet active).');
+      const bridge = getXrplBridge();
+      const ns = inspectNamespace.trim();
+      if (ns) {
+        const res = await bridge.rpcRequest('account_namespace', {
+          account,
+          namespace_id: ns,
+          ledger_index: 'validated',
+        });
+        setInspectResult(JSON.stringify(res.result ?? res, null, 2));
       } else {
-        setInspectedVault(parsed);
+        const [infoRes, objsRes] = await Promise.allSettled([
+          bridge.rpcRequest('account_info', { account, ledger_index: 'validated' }),
+          bridge.rpcRequest('account_objects', { account, type: 'hook', ledger_index: 'validated' }),
+        ]);
+        const payload = {
+          account,
+          hooksObjects:
+            objsRes.status === 'fulfilled'
+              ? ((objsRes.value.result as Record<string, unknown> | undefined)?.account_objects ?? [])
+              : [],
+          rewardFields:
+            infoRes.status === 'fulfilled'
+              ? (() => {
+                  const d = ((infoRes.value.result as Record<string, unknown> | undefined)?.account_data ??
+                    {}) as Record<string, unknown>;
+                  return {
+                    RewardLgrFirst: d.RewardLgrFirst ?? null,
+                    RewardTime: d.RewardTime ?? null,
+                    RewardAccumulator: d.RewardAccumulator ?? null,
+                    HookNamespaces: d.HookNamespaces ?? [],
+                  };
+                })()
+              : null,
+        };
+        setInspectResult(JSON.stringify(payload, null, 2));
       }
     } catch (err) {
-      setInspectError(err instanceof Error ? err.message : String(err));
+      setInspectError(err instanceof Error ? err.message : 'Hook inspection failed');
     } finally {
       setInspectLoading(false);
     }
   };
 
-  // ============================================================================
-  // Sub-Tab 2: XLS-66 Lending Protocol (LoanBrokerSet / LoanPay / Inspect)
-  // ============================================================================
-  const [brokerVaultId, setBrokerVaultId] = useState('');
-  const [brokerMgmtFeePct, setBrokerMgmtFeePct] = useState('10');
-  const [brokerDebtMax, setBrokerDebtMax] = useState('500000');
-  const [brokerCoverMinPct, setBrokerCoverMinPct] = useState('10');
-  const [brokerCoverLiqPct, setBrokerCoverLiqPct] = useState('50');
-  const [brokerDataText, setBrokerDataText] = useState('Institutional Fixed-Term Credit Desk');
-
-  const [payLoanId, setPayLoanId] = useState('');
-  const [payLoanAmount, setPayLoanAmount] = useState('500');
-  const [payLoanCurrency, setPayLoanCurrency] = useState('XRP');
-  const [payLoanIssuer, setPayLoanIssuer] = useState('');
-
-  const [inspectLoanId, setInspectLoanId] = useState('');
-  const [loanLookupOutput, setLoanLookupOutput] = useState<string | null>(null);
-  const [loanLookupErr, setLoanLookupErr] = useState<string | null>(null);
-  const [loanLookupLoading, setLoanLookupLoading] = useState(false);
-
-  const handleInspectLoan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const id = inspectLoanId.trim();
-    if (!isValidLedgerObjectHex(id)) {
-      setLoanLookupErr('Enter a valid 64-character hex Loan or LoanBroker ledger index.');
-      return;
-    }
-    setLoanLookupLoading(true);
-    setLoanLookupErr(null);
-    setLoanLookupOutput(null);
+  const handleFetchGovernance = async () => {
+    setGovLoading(true);
+    setGovError(null);
     try {
-      const res = await getXrplBridge().rpcRequest('ledger_entry', {
-        index: id,
-        ledger_index: 'validated',
-      });
-      if (res.status === 'error') {
-        setLoanLookupErr(String(res.error_message ?? res.error ?? 'Ledger entry query failed'));
-        return;
+      const bridge = getXrplBridge();
+      const [unlRes, infoRes] = await Promise.allSettled([
+        bridge.rpcRequest('unl_report', {}),
+        bridge.rpcRequest('server_info', {}),
+      ]);
+      const out: Record<string, unknown> = {};
+      if (unlRes.status === 'fulfilled') {
+        out.unl_report = unlRes.value.result ?? unlRes.value;
       }
-      setLoanLookupOutput(JSON.stringify(res.result ?? res, null, 2));
+      if (infoRes.status === 'fulfilled') {
+        const info = ((infoRes.value.result as Record<string, unknown> | undefined)?.info ??
+          {}) as Record<string, unknown>;
+        out.network_id = info.network_id;
+        out.build_version = info.build_version;
+        out.validation_quorum = info.validation_quorum;
+        out.validated_ledger = info.validated_ledger;
+      }
+      if (Object.keys(out).length === 0) {
+        setGovError('Connected xahaud node did not return Governance / UNL report data.');
+      } else {
+        setGovReport(out);
+      }
     } catch (err) {
-      setLoanLookupErr(err instanceof Error ? err.message : String(err));
+      setGovError(err instanceof Error ? err.message : 'Failed to query Governance / UNL report');
     } finally {
-      setLoanLookupLoading(false);
+      setGovLoading(false);
     }
   };
 
-  // ============================================================================
-  // Sub-Tab 3: XLS-65 + XLS-66 Yield & First-Loss Cover Waterfall Simulator
-  // ============================================================================
-  const [simVaultTvl, setSimVaultTvl] = useState(500_000);
-  const [simYourDeposit, setSimYourDeposit] = useState(25_000);
-  const [simUtilization, setSimUtilization] = useState(80);
-  const [simLoanApr, setSimLoanApr] = useState(9.5);
-  const [simTermDays, setSimTermDays] = useState(90);
-  const [simMgmtFeePct, setSimMgmtFeePct] = useState(10);
-  const [simFirstLossCover, setSimFirstLossCover] = useState(60_000);
-  const [simDefaultShockPct, setSimDefaultShockPct] = useState(10);
-
-  const simResult = useMemo(
-    () =>
-      simulateVaultYieldAndWaterfall({
-        vaultTotalAssets: simVaultTvl,
-        yourDeposit: simYourDeposit,
-        loanUtilizationPct: simUtilization,
-        loanAprPct: simLoanApr,
-        termDays: simTermDays,
-        brokerManagementFeePct: simMgmtFeePct,
-        brokerFirstLossCover: simFirstLossCover,
-        defaultShockPct: simDefaultShockPct,
-      }),
-    [
-      simVaultTvl,
-      simYourDeposit,
-      simUtilization,
-      simLoanApr,
-      simTermDays,
-      simMgmtFeePct,
-      simFirstLossCover,
-      simDefaultShockPct,
-    ]
-  );
-
-  const renderAmendmentPill = (badge: typeof amendmentStatus.singleAssetVault) => (
-    <div
-      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border font-mono text-[11px] ${
-        badge.status === 'enabled'
-          ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-          : badge.status === 'voting'
-            ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
-            : 'bg-slate-950 border-slate-700 text-slate-300'
-      }`}
-    >
-      {badge.status === 'enabled' ? (
-        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-      ) : (
-        <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-      )}
-      <span>
-        <strong>{badge.xls}</strong> ({badge.name}):{' '}
-        {badge.status === 'enabled'
-          ? 'ENABLED'
-          : badge.status === 'voting'
-            ? `VOTING ${badge.votePct.toFixed(1)}% (${badge.count}/${badge.threshold})`
-            : 'PENDING ACTIVATION'}
-      </span>
-    </div>
-  );
-
   return (
     <div className="space-y-4">
-      {/* Header + Live XLS-65 & XLS-66 Amendment Readiness Banner */}
-      <div className="hud-panel rounded-xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <Landmark className="w-4 h-4 text-emerald-400" />
-              <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-300">
-                XLS-65 Single Asset Vaults &amp; XLS-66 Native Lending Protocol
-              </h2>
-              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-mono text-cyan-300 uppercase">
-                {streamStatus.networkId}
+      {/* Header Banner */}
+      <div className="hud-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.18em] text-amber-300">
+            <Cpu className="w-4 h-4" />
+            Xahau Hooks, Balance Rewards &amp; Governance Studio
+          </div>
+          <p className="text-xs text-slate-400 mt-1">
+            Claim native ~4% APY XAH Balance Rewards (<code className="text-amber-300">ClaimReward</code>), invoke
+            on-ledger Layer-1 WebAssembly Hooks (<code className="text-cyan-300">Invoke</code>), inspect{' '}
+            <code className="text-cyan-300">account_namespace</code> state, and audit Xahau Governance{' '}
+            <code className="text-emerald-300">UNLReport</code> status.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {([
+            { id: 'rewards', label: 'Balance Rewards (4% APY)', icon: Award },
+            { id: 'hooks', label: 'Hooks & Invoke Studio', icon: Code2 },
+            { id: 'governance', label: 'Governance & UNL', icon: Landmark },
+          ] as const).map((item) => {
+            const Icon = item.icon;
+            const active = subTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSubTab(item.id)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono transition-colors ${
+                  active
+                    ? 'bg-amber-500/20 border-amber-400/60 text-amber-100'
+                    : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Active Signing Wallet Bar */}
+      <div className="hud-panel rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <div className="flex items-center gap-2 text-slate-300">
+          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <span>Active Account:</span>
+          {activeAccount ? (
+            <span className="text-white font-semibold">
+              {activeAccount.label} ({shortenAddress(activeAccount.address, 8, 6)})
+            </span>
+          ) : (
+            <span className="text-amber-300">No wallet selected — open Wallets &amp; DeFi to unlock or add one</span>
+          )}
+        </div>
+        <div className="flex items-center gap-3 text-[11px] text-slate-400">
+          <span>
+            Hooks Installed:{' '}
+            <strong className="text-cyan-300">{walletPortfolio?.hookCount ?? 0}</strong>
+          </span>
+          <span>
+            Rewards Opt-In:{' '}
+            <strong className={walletPortfolio?.rewardLgrFirst ? 'text-emerald-300' : 'text-amber-300'}>
+              {walletPortfolio?.rewardLgrFirst ? `Active (Lgr #${walletPortfolio.rewardLgrFirst.toLocaleString()})` : 'Not Opted In'}
+            </strong>
+          </span>
+          {!activeAccount && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('wallets')}
+              className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/30"
+            >
+              Open Wallets
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* TAB 1: BALANCE REWARDS */}
+      {subTab === 'rewards' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div className="xl:col-span-6 hud-panel rounded-2xl p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Award className="w-4 h-4 text-amber-400" />
+                Xahau Native Balance Rewards (`ClaimReward`)
+              </h3>
+              <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 font-mono text-[10px] text-emerald-300">
+                ~4% APY • ZERO LOCKUP
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Create &amp; inspect protocol-native Single Asset Vaults (`XLS-65`), configure Fixed-Term Lending Brokers
-              with First-Loss Cover (`XLS-66`), and stress-test depositor yield vs. default waterfalls.
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Xahau rewards active accounts natively at the Layer-1 protocol level without staking lockups or
+              custodial pools. Your first <code className="text-amber-300">ClaimReward</code> opts your account into
+              the Reward Accumulator; subsequent claims (at least every ~30 days) mint your accrued XAH directly to
+              your balance via the Genesis Mint Hook.
             </p>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {vaultStatus.accounts.length > 0 ? (
-              <select
-                aria-label="Select signing wallet"
-                value={activeAccount?.id ?? ''}
-                onChange={(e) => selectWallet(e.target.value)}
-                className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
-              >
-                {vaultStatus.accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.label} ({shortenAddress(a.address, 6, 4)})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setActiveTab('wallets')}
-                className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-xs font-mono text-emerald-200"
-              >
-                Create / Unlock Wallet →
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Live Amendment Status Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
-          <div className="flex flex-wrap gap-2">
-            {renderAmendmentPill(amendmentStatus.singleAssetVault)}
-            {renderAmendmentPill(amendmentStatus.lendingProtocol)}
-          </div>
-          <div className="flex items-center gap-2">
-            {streamStatus.networkId !== 'devnet' && (
-              <button
-                type="button"
-                onClick={() => void connectNetwork('devnet')}
-                className="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-[11px] font-mono text-cyan-200 hover:bg-cyan-500/25"
-              >
-                Test on Devnet
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setActiveTab('validators')}
-              className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-300 hover:text-white"
-            >
-              Amendment Radar →
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Sub-Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { id: 'vaults', label: 'XLS-65 Single Asset Vaults', icon: Layers },
-          { id: 'lending', label: 'XLS-66 Loan Broker & Repay', icon: Landmark },
-          { id: 'simulator', label: 'Yield & First-Loss Waterfall Simulator', icon: Sliders },
-          { id: 'guide', label: 'How XLS-65 + XLS-66 Work', icon: ShieldCheck },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id as VaultTab)}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono border transition-colors ${
-                active
-                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                  : 'bg-panel border-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ==================================================================== */}
-      {/* SUB-TAB 1: XLS-65 SINGLE ASSET VAULTS                                */}
-      {/* ==================================================================== */}
-      {tab === 'vaults' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          {/* Create Vault */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!activeAccount) return;
-              void openTxConfirmModal(activeAccount.id, {
-                kind: 'VaultCreate',
-                account: activeAccount.address,
-                asset:
-                  vaultAssetCurrency.trim().toUpperCase() === 'XRP'
-                    ? { currency: 'XRP' }
-                    : { currency: vaultAssetCurrency.trim(), issuer: vaultAssetIssuer.trim() },
-                assetsMaximum: vaultMaxAssets.trim() || undefined,
-                domainId: vaultPrivate && vaultDomainId.trim() ? vaultDomainId.trim() : undefined,
-                dataText: vaultDataText.trim() || undefined,
-                isPrivate: vaultPrivate,
-              });
-            }}
-            className="xl:col-span-6 hud-panel rounded-xl p-4 space-y-3"
-          >
-            <div className="text-xs font-semibold uppercase tracking-[0.15em] text-emerald-300">
-              Create XLS-65 Single Asset Vault (`VaultCreate`)
+            <div className="grid grid-cols-3 gap-2.5 font-mono text-xs">
+              <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
+                <div className="text-[10px] text-slate-500 uppercase">RewardLgrFirst</div>
+                <div className="text-white font-semibold mt-1">
+                  {walletPortfolio?.rewardLgrFirst
+                    ? `#${walletPortfolio.rewardLgrFirst.toLocaleString()}`
+                    : 'Not enrolled'}
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
+                <div className="text-[10px] text-slate-500 uppercase">Last Claim Time</div>
+                <div className="text-white font-semibold mt-1">
+                  {walletPortfolio?.rewardTime ? String(walletPortfolio.rewardTime) : '—'}
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
+                <div className="text-[10px] text-slate-500 uppercase">Accumulator</div>
+                <div className="text-cyan-300 font-semibold mt-1 truncate" title={walletPortfolio?.rewardAccumulator}>
+                  {walletPortfolio?.rewardAccumulator ?? '0'}
+                </div>
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={!activeAccount || activeAccount.kind === 'watch-only'}
+                onClick={() =>
+                  activeAccount &&
+                  void openTxConfirmModal(activeAccount.id, {
+                    kind: 'ClaimReward',
+                    account: activeAccount.address,
+                  })
+                }
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/60 text-xs font-semibold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
+              >
+                <Sparkles className="w-4 h-4 text-amber-300" />
+                Opt In / Claim XAH Rewards (`ClaimReward`)
+              </button>
+
+              <button
+                type="button"
+                disabled={!activeAccount || activeAccount.kind === 'watch-only'}
+                onClick={() =>
+                  activeAccount &&
+                  void openTxConfirmModal(activeAccount.id, {
+                    kind: 'ClaimReward',
+                    account: activeAccount.address,
+                    optOut: true,
+                  })
+                }
+                className="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-slate-300 hover:border-rose-400/50 hover:text-rose-200 disabled:opacity-50"
+              >
+                Opt Out (`tfOptOut`)
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive 4% APY Simulator */}
+          <div className="xl:col-span-6 hud-panel rounded-2xl p-4 space-y-4">
+            <h3 className="text-sm font-semibold text-white">Balance Rewards Yield Simulator (~4% APY)</h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                  Vault Asset (XRP or IOU)
+                  Account Balance (XAH)
                 </label>
                 <input
-                  required
-                  type="text"
-                  value={vaultAssetCurrency}
-                  onChange={(e) => setVaultAssetCurrency(e.target.value)}
-                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
+                  type="number"
+                  min="0"
+                  step="100"
+                  value={simBalanceXah}
+                  onChange={(e) => setSimBalanceXah(e.target.value)}
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
                 />
               </div>
               <div>
                 <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                  Assets Maximum Cap
+                  Horizon (Months)
                 </label>
                 <input
-                  type="text"
-                  value={vaultMaxAssets}
-                  onChange={(e) => setVaultMaxAssets(e.target.value)}
-                  placeholder="Blank = Uncapped"
-                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
+                  type="number"
+                  min="1"
+                  max="120"
+                  value={simMonths}
+                  onChange={(e) => setSimMonths(e.target.value)}
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
                 />
               </div>
             </div>
 
-            {vaultAssetCurrency.trim().toUpperCase() !== 'XRP' && (
-              <div>
-                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                  IOU Issuer r-Address
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={vaultAssetIssuer}
-                  onChange={(e) => setVaultAssetIssuer(e.target.value)}
-                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-cyan-200"
-                />
-              </div>
-            )}
-
-            <label className="flex items-center gap-2 text-xs font-mono text-slate-200 cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
-                checked={vaultPrivate}
-                onChange={(e) => setVaultPrivate(e.target.checked)}
+                checked={simCompound}
+                onChange={(e) => setSimCompound(e.target.checked)}
+                className="rounded border-slate-600 bg-slate-900"
               />
-              Private / Permissioned Vault (`tfVaultPrivate` + XLS-80 DomainID)
+              Monthly compounding (claim once per ~30-day cycle)
             </label>
 
-            {vaultPrivate && (
+            <div className="grid grid-cols-3 gap-3 font-mono">
+              <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 p-3">
+                <div className="text-[10px] text-amber-300 uppercase">Projected Rewards</div>
+                <div className="text-base font-bold text-white mt-1 tabular-nums">
+                  +{rewardProjection.earnedXah.toLocaleString(undefined, { maximumFractionDigits: 2 })} XAH
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
+                <div className="text-[10px] text-slate-400 uppercase">Avg / Month</div>
+                <div className="text-base font-bold text-emerald-300 mt-1 tabular-nums">
+                  +{rewardProjection.monthlyAvg.toLocaleString(undefined, { maximumFractionDigits: 2 })} XAH
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
+                <div className="text-[10px] text-slate-400 uppercase">Ending Balance</div>
+                <div className="text-base font-bold text-cyan-300 mt-1 tabular-nums">
+                  {rewardProjection.finalBalance.toLocaleString(undefined, { maximumFractionDigits: 2 })} XAH
+                </div>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-500">
+              Note: Actual on-ledger reward rate is governed dynamically by Xahau&apos;s Governance Game (target 4%
+              annualized). Claiming requires waiting the minimum reward delay (~30 days) between claims.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: HOOKS & INVOKE STUDIO */}
+      {subTab === 'hooks' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          {/* Invoke Transaction Builder */}
+          <div className="xl:col-span-6 hud-panel rounded-2xl p-4 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Play className="w-4 h-4 text-cyan-400" />
+                Invoke Xahau Hook (`Invoke`)
+              </h3>
+              <span className="text-[10px] font-mono text-cyan-300">Layer-1 Smart Contract Call</span>
+            </div>
+
+            <p className="text-xs text-slate-400">
+              Send a lightweight <code className="text-cyan-300">Invoke</code> transaction to trigger a Hook installed
+              on a destination account (or your own account) with custom typed <code className="text-cyan-300">HookParameters</code> and optional hex <code className="text-cyan-300">Blob</code>.
+            </p>
+
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                Target Hook Account (Optional r-address)
+              </label>
               <input
                 type="text"
-                value={vaultDomainId}
-                onChange={(e) => setVaultDomainId(e.target.value)}
-                placeholder="64-hex Permissioned DomainID"
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-amber-200"
+                value={hookDest}
+                onChange={(e) => setHookDest(e.target.value)}
+                placeholder="r... (leave blank to invoke self)"
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
               />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                Optional Hex Blob Payload
+              </label>
+              <input
+                type="text"
+                value={hookBlobHex}
+                onChange={(e) => setHookBlobHex(e.target.value)}
+                placeholder="e.g. 48454C4C4F (optional uppercase hex)"
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase text-slate-400">HookParameters</span>
+                <button
+                  type="button"
+                  onClick={() => setHookParams((p) => [...p, { name: '', value: '' }])}
+                  className="flex items-center gap-1 text-[11px] font-mono text-cyan-300 hover:text-cyan-200"
+                >
+                  <Plus className="w-3 h-3" /> Add Param
+                </button>
+              </div>
+
+              {hookParams.map((hp, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={hp.name}
+                    onChange={(e) =>
+                      setHookParams((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                      )
+                    }
+                    placeholder="Param Name (UTF-8)"
+                    className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
+                  />
+                  <input
+                    type="text"
+                    value={hp.value}
+                    onChange={(e) =>
+                      setHookParams((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, value: e.target.value } : item))
+                      )
+                    }
+                    placeholder="Value (UTF-8 or hex)"
+                    className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setHookParams((prev) => prev.filter((_, i) => i !== idx))}
+                    className="p-1.5 text-slate-500 hover:text-rose-400"
+                    title="Remove parameter"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              disabled={!activeAccount || activeAccount.kind === 'watch-only'}
+              onClick={() =>
+                activeAccount &&
+                void openTxConfirmModal(activeAccount.id, {
+                  kind: 'Invoke',
+                  account: activeAccount.address,
+                  destination: hookDest.trim() || undefined,
+                  blobHex: hookBlobHex.trim() || undefined,
+                  hookParameters: hookParams.filter((p) => p.name.trim().length > 0),
+                })
+              }
+              className="w-full py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/30 disabled:opacity-50"
+            >
+              Preview &amp; Sign Hook `Invoke` Transaction
+            </button>
+          </div>
+
+          {/* On-Ledger Hook & Namespace State Inspector */}
+          <div className="xl:col-span-6 hud-panel rounded-2xl p-4 space-y-3.5">
+            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+              <Search className="w-4 h-4 text-violet-400" />
+              On-Ledger Hook &amp; Namespace State Inspector
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                  Account r-address
+                </label>
+                <input
+                  type="text"
+                  value={inspectAddr}
+                  onChange={(e) => setInspectAddr(e.target.value)}
+                  placeholder={activeAccount?.address || 'r...'}
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-violet-400"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                  Hook Namespace ID (Optional 64-hex)
+                </label>
+                <input
+                  type="text"
+                  value={inspectNamespace}
+                  onChange={(e) => setInspectNamespace(e.target.value)}
+                  placeholder="Leave blank to list installed Hooks"
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-violet-400"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={inspectLoading}
+                onClick={() => void handleInspectHooks()}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500/20 border border-violet-400/50 text-xs font-mono text-violet-100 hover:bg-violet-500/30 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${inspectLoading ? 'animate-spin' : ''}`} />
+                {inspectNamespace.trim() ? 'Query account_namespace' : 'Inspect Installed Hooks'}
+              </button>
+              <a
+                href="https://hooks-builder.xrpl.org/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300 hover:text-cyan-300"
+              >
+                Hooks Builder IDE <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+
+            {inspectError && (
+              <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs font-mono text-rose-300">
+                {inspectError}
+              </div>
             )}
 
-            <input
-              type="text"
-              value={vaultDataText}
-              onChange={(e) => setVaultDataText(e.target.value)}
-              placeholder="Vault Metadata / Description (hex-encoded into Data field)"
-              className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-slate-200"
-            />
+            <pre className="rounded-xl bg-slate-950/90 border border-slate-800 p-3 text-[11px] font-mono text-cyan-200 max-h-72 overflow-auto">
+              {inspectResult ??
+                '// Click "Inspect Installed Hooks" to query Hook objects, HookNamespaces, and Reward fields live from xahaud.'}
+            </pre>
+          </div>
+        </div>
+      )}
 
+      {/* TAB 3: GOVERNANCE & UNL REPORT */}
+      {subTab === 'governance' && (
+        <div className="hud-panel rounded-2xl p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Landmark className="w-4 h-4 text-emerald-400" />
+                Xahau Governance Game &amp; Live `unl_report`
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Query the connected <code className="text-emerald-300">xahaud</code> node for live active UNL
+                validator reports, governance seats, and network consensus parameters.
+              </p>
+            </div>
             <button
-              type="submit"
-              disabled={!activeAccount}
-              className="w-full py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-xs font-mono font-semibold text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-40"
+              type="button"
+              disabled={govLoading}
+              onClick={() => void handleFetchGovernance()}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-xs font-mono text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
             >
-              Preview VaultCreate
+              <RefreshCw className={`w-3.5 h-3.5 ${govLoading ? 'animate-spin' : ''}`} />
+              Poll Live Governance / UNL Report
             </button>
-          </form>
-
-          {/* Deposit / Withdraw + Live Vault Inspector */}
-          <div className="xl:col-span-6 space-y-4">
-            <div className="hud-panel rounded-xl p-4 space-y-3">
-              <div className="text-xs font-semibold uppercase tracking-[0.15em] text-cyan-300">
-                Deposit or Withdraw Vault Liquidity (`VaultDeposit` / `VaultWithdraw`)
-              </div>
-              <input
-                type="text"
-                value={actionVaultId}
-                onChange={(e) => setActionVaultId(e.target.value)}
-                placeholder="64-hex VaultID"
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-cyan-200"
-              />
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="text"
-                  value={actionAmount}
-                  onChange={(e) => setActionAmount(e.target.value)}
-                  placeholder="Amount"
-                  className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
-                />
-                <input
-                  type="text"
-                  value={actionCurrency}
-                  onChange={(e) => setActionCurrency(e.target.value)}
-                  placeholder="XRP / RLUSD"
-                  className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
-                />
-                <input
-                  type="text"
-                  value={actionIssuer}
-                  onChange={(e) => setActionIssuer(e.target.value)}
-                  placeholder="Issuer (if IOU)"
-                  className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={!activeAccount || !isValidLedgerObjectHex(actionVaultId)}
-                  onClick={() =>
-                    activeAccount &&
-                    void openTxConfirmModal(activeAccount.id, {
-                      kind: 'VaultDeposit',
-                      account: activeAccount.address,
-                      vaultId: actionVaultId.trim(),
-                      amount: {
-                        currency: actionCurrency.trim() || 'XRP',
-                        issuer: actionCurrency.trim().toUpperCase() === 'XRP' ? undefined : actionIssuer.trim(),
-                        value: actionAmount.trim(),
-                      },
-                    })
-                  }
-                  className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-xs font-mono text-cyan-200 disabled:opacity-40"
-                >
-                  <ArrowDownToLine className="w-3.5 h-3.5" />
-                  VaultDeposit
-                </button>
-                <button
-                  type="button"
-                  disabled={!activeAccount || !isValidLedgerObjectHex(actionVaultId)}
-                  onClick={() =>
-                    activeAccount &&
-                    void openTxConfirmModal(activeAccount.id, {
-                      kind: 'VaultWithdraw',
-                      account: activeAccount.address,
-                      vaultId: actionVaultId.trim(),
-                      amount: {
-                        currency: actionCurrency.trim() || 'XRP',
-                        issuer: actionCurrency.trim().toUpperCase() === 'XRP' ? undefined : actionIssuer.trim(),
-                        value: actionAmount.trim(),
-                      },
-                    })
-                  }
-                  className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-violet-500/20 border border-violet-400/50 text-xs font-mono text-violet-200 disabled:opacity-40"
-                >
-                  <ArrowUpFromLine className="w-3.5 h-3.5" />
-                  VaultWithdraw
-                </button>
-              </div>
-            </div>
-
-            {/* Live On-Ledger Vault Inspector */}
-            <form onSubmit={(e) => void handleInspectVault(e)} className="hud-panel rounded-xl p-4 space-y-2.5">
-              <div className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-300">
-                On-Ledger Vault Inspector (`vault_info` RPC)
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={inspectVaultId}
-                  onChange={(e) => setInspectVaultId(e.target.value)}
-                  placeholder="Paste 64-hex XLS-65 VaultID…"
-                  className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
-                />
-                <button
-                  type="submit"
-                  disabled={inspectLoading}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-xs font-mono text-cyan-200"
-                >
-                  {inspectLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                  Inspect
-                </button>
-              </div>
-              {inspectError && (
-                <div className="p-2 rounded bg-rose-500/15 border border-rose-400/40 text-[11px] font-mono text-rose-200">
-                  {inspectError}
-                </div>
-              )}
-              {inspectedVault && (
-                <div className="grid grid-cols-2 gap-2 font-mono text-xs pt-1">
-                  <div className="p-2 rounded bg-slate-950 border border-slate-800">
-                    <div className="text-[10px] text-slate-500">Asset / Mode</div>
-                    <div className="text-emerald-300 font-bold">
-                      {inspectedVault.assetLabel} • {inspectedVault.isPrivate ? 'Private' : 'Public'}
-                    </div>
-                  </div>
-                  <div className="p-2 rounded bg-slate-950 border border-slate-800">
-                    <div className="text-[10px] text-slate-500">Assets Total / Avail</div>
-                    <div className="text-white font-bold">
-                      {inspectedVault.assetsTotal} / {inspectedVault.assetsAvailable}
-                    </div>
-                  </div>
-                  <div className="col-span-2 p-2 rounded bg-slate-950 border border-slate-800 text-[10px] text-slate-400 truncate">
-                    Owner: {inspectedVault.owner} • Share MPT: {inspectedVault.shareMptId}
-                  </div>
-                </div>
-              )}
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ==================================================================== */}
-      {/* SUB-TAB 2: XLS-66 LOAN BROKER & REPAYMENT                            */}
-      {/* ==================================================================== */}
-      {tab === 'lending' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!activeAccount) return;
-              void openTxConfirmModal(activeAccount.id, {
-                kind: 'LoanBrokerSet',
-                account: activeAccount.address,
-                vaultId: brokerVaultId.trim(),
-                managementFeeRateBps: Math.round((Number(brokerMgmtFeePct) || 0) * 100),
-                debtMaximum: brokerDebtMax.trim() || '0',
-                coverRateMinimumPct: Number(brokerCoverMinPct) || 10,
-                coverRateLiquidationPct: Number(brokerCoverLiqPct) || 50,
-                dataText: brokerDataText.trim() || undefined,
-              });
-            }}
-            className="xl:col-span-6 hud-panel rounded-xl p-4 space-y-3"
-          >
-            <div className="text-xs font-semibold uppercase tracking-[0.15em] text-amber-300">
-              Configure XLS-66 Loan Broker (`LoanBrokerSet`)
-            </div>
-            <input
-              required
-              type="text"
-              value={brokerVaultId}
-              onChange={(e) => setBrokerVaultId(e.target.value)}
-              placeholder="Linked XLS-65 64-hex VaultID"
-              className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-cyan-200"
-            />
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                  Management Fee %
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  step={0.5}
-                  value={brokerMgmtFeePct}
-                  onChange={(e) => setBrokerMgmtFeePct(e.target.value)}
-                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                  Debt Maximum Cap
-                </label>
-                <input
-                  type="text"
-                  value={brokerDebtMax}
-                  onChange={(e) => setBrokerDebtMax(e.target.value)}
-                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                  First-Loss Cover Min %
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={brokerCoverMinPct}
-                  onChange={(e) => setBrokerCoverMinPct(e.target.value)}
-                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-emerald-200"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                  Cover Liquidation %
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={brokerCoverLiqPct}
-                  onChange={(e) => setBrokerCoverLiqPct(e.target.value)}
-                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-amber-200"
-                />
-              </div>
-            </div>
-            <input
-              type="text"
-              value={brokerDataText}
-              onChange={(e) => setBrokerDataText(e.target.value)}
-              placeholder="Underwriter / Desk Memo (Data)"
-              className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-slate-200"
-            />
-            <button
-              type="submit"
-              disabled={!activeAccount || !isValidLedgerObjectHex(brokerVaultId)}
-              className="w-full py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-xs font-mono font-semibold text-amber-200 disabled:opacity-40"
-            >
-              Preview LoanBrokerSet
-            </button>
-          </form>
-
-          <div className="xl:col-span-6 space-y-4">
-            {/* Borrower Repayment */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!activeAccount) return;
-                void openTxConfirmModal(activeAccount.id, {
-                  kind: 'LoanPay',
-                  account: activeAccount.address,
-                  loanId: payLoanId.trim(),
-                  amount: {
-                    currency: payLoanCurrency.trim() || 'XRP',
-                    issuer: payLoanCurrency.trim().toUpperCase() === 'XRP' ? undefined : payLoanIssuer.trim(),
-                    value: payLoanAmount.trim(),
-                  },
-                });
-              }}
-              className="hud-panel rounded-xl p-4 space-y-3"
-            >
-              <div className="text-xs font-semibold uppercase tracking-[0.15em] text-emerald-300">
-                Borrower Loan Repayment (`LoanPay`)
-              </div>
-              <input
-                required
-                type="text"
-                value={payLoanId}
-                onChange={(e) => setPayLoanId(e.target.value)}
-                placeholder="64-hex LoanID"
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-cyan-200"
-              />
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  required
-                  type="text"
-                  value={payLoanAmount}
-                  onChange={(e) => setPayLoanAmount(e.target.value)}
-                  placeholder="Amount"
-                  className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
-                />
-                <input
-                  type="text"
-                  value={payLoanCurrency}
-                  onChange={(e) => setPayLoanCurrency(e.target.value)}
-                  placeholder="XRP / RLUSD"
-                  className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
-                />
-                <input
-                  type="text"
-                  value={payLoanIssuer}
-                  onChange={(e) => setPayLoanIssuer(e.target.value)}
-                  placeholder="Issuer (if IOU)"
-                  className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={!activeAccount || !isValidLedgerObjectHex(payLoanId)}
-                className="w-full py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-xs font-mono font-semibold text-emerald-200 disabled:opacity-40"
-              >
-                Preview LoanPay
-              </button>
-            </form>
-
-            {/* On-Ledger Loan / Broker Inspector */}
-            <form onSubmit={(e) => void handleInspectLoan(e)} className="hud-panel rounded-xl p-4 space-y-2.5">
-              <div className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-300">
-                Inspect On-Ledger Loan / LoanBroker Object (`ledger_entry`)
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={inspectLoanId}
-                  onChange={(e) => setInspectLoanId(e.target.value)}
-                  placeholder="64-hex Loan or LoanBroker ledger index…"
-                  className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
-                />
-                <button
-                  type="submit"
-                  disabled={loanLookupLoading}
-                  className="px-3 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-xs font-mono text-cyan-200"
-                >
-                  {loanLookupLoading ? 'Loading…' : 'Query'}
-                </button>
-              </div>
-              {loanLookupErr && (
-                <div className="p-2 rounded bg-rose-500/15 border border-rose-400/40 text-[11px] font-mono text-rose-200">
-                  {loanLookupErr}
-                </div>
-              )}
-              {loanLookupOutput && (
-                <pre className="rounded-lg bg-slate-950 border border-slate-800 p-2.5 text-[10px] font-mono text-cyan-100 max-h-48 overflow-auto">
-                  {loanLookupOutput}
-                </pre>
-              )}
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ==================================================================== */}
-      {/* SUB-TAB 3: YIELD & FIRST-LOSS COVER WATERFALL SIMULATOR              */}
-      {/* ==================================================================== */}
-      {tab === 'simulator' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <div className="xl:col-span-6 hud-panel rounded-xl p-4 space-y-3 font-mono text-xs">
-            <div className="text-xs font-semibold uppercase tracking-[0.15em] text-cyan-300">
-              Vault &amp; Credit Pool Parameters
-            </div>
-
-            {[
-              { label: 'Existing Vault TVL', val: simVaultTvl, set: setSimVaultTvl, min: 10000, max: 5000000, step: 10000, fmt: (v: number) => `${v.toLocaleString()}` },
-              { label: 'Your Deposit', val: simYourDeposit, set: setSimYourDeposit, min: 500, max: 500000, step: 500, fmt: (v: number) => `${v.toLocaleString()}` },
-              { label: 'Loan Utilization %', val: simUtilization, set: setSimUtilization, min: 0, max: 100, step: 5, fmt: (v: number) => `${v}%` },
-              { label: 'Fixed Loan APR %', val: simLoanApr, set: setSimLoanApr, min: 1, max: 25, step: 0.5, fmt: (v: number) => `${v}%` },
-              { label: 'Loan Term (Days)', val: simTermDays, set: setSimTermDays, min: 7, max: 365, step: 1, fmt: (v: number) => `${v}d` },
-              { label: 'Broker Mgmt Fee %', val: simMgmtFeePct, set: setSimMgmtFeePct, min: 0, max: 30, step: 1, fmt: (v: number) => `${v}%` },
-              { label: 'Broker First-Loss Cover', val: simFirstLossCover, set: setSimFirstLossCover, min: 0, max: 500000, step: 5000, fmt: (v: number) => `${v.toLocaleString()}` },
-              { label: 'Simulated Default Shock %', val: simDefaultShockPct, set: setSimDefaultShockPct, min: 0, max: 50, step: 1, fmt: (v: number) => `${v}%` },
-            ].map((ctrl) => (
-              <label key={ctrl.label} className="block space-y-1">
-                <div className="flex justify-between text-[11px]">
-                  <span className="text-slate-400">{ctrl.label}</span>
-                  <span className="text-white font-semibold">{ctrl.fmt(ctrl.val)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={ctrl.min}
-                  max={ctrl.max}
-                  step={ctrl.step}
-                  value={ctrl.val}
-                  onChange={(e) => ctrl.set(Number(e.target.value))}
-                  className="w-full accent-emerald-400"
-                />
-              </label>
-            ))}
           </div>
 
-          <div className="xl:col-span-6 hud-panel rounded-xl p-4 space-y-4 font-mono">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.15em] text-emerald-300">
-                Projected Depositor Return &amp; Loss Waterfall
-              </span>
-              <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-[11px] text-emerald-200">
-                Net APY: {simResult.netDepositorApyPct}%
-              </span>
+          {govError && (
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs font-mono text-amber-200">
+              {govError}
             </div>
+          )}
 
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div className="text-[10px] text-slate-500">Your Vault Share</div>
-                <div className="text-base font-bold text-cyan-300">{simResult.yourSharePct.toFixed(2)}%</div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div className="text-[10px] text-slate-500">Your Interest Earned</div>
-                <div className="text-base font-bold text-emerald-300">
-                  +{simResult.yourProjectedInterest.toLocaleString()}
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div className="text-[10px] text-slate-500">Broker Cover Absorbed</div>
-                <div className="text-base font-bold text-amber-300">
-                  {simResult.brokerCoverAbsorbed.toLocaleString()}
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div className="text-[10px] text-slate-500">Your Net Ending Balance</div>
-                <div
-                  className={`text-base font-bold ${
-                    simResult.yourNetPnl >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                  }`}
-                >
-                  {simResult.yourNetEndingBalance.toLocaleString()} ({simResult.yourNetPnl >= 0 ? '+' : ''}
-                  {simResult.yourNetPnl.toLocaleString()})
-                </div>
-              </div>
-            </div>
-
-            <div
-              className={`p-3 rounded-xl border text-xs ${
-                simResult.coverProtectedDepositors
-                  ? 'bg-emerald-500/10 border-emerald-400/40 text-emerald-200'
-                  : simResult.depositorPrincipalLoss > 0
-                    ? 'bg-rose-500/10 border-rose-400/40 text-rose-200'
-                    : 'bg-cyan-500/10 border-cyan-400/35 text-cyan-200'
-              }`}
-            >
-              {simResult.defaultLossPrincipal === 0
-                ? 'Zero default shock simulated — full principal + net interest flows cleanly to XLS-65 vault shares.'
-                : simResult.coverProtectedDepositors
-                  ? `FIRST-LOSS SHIELD HELD: The Loan Broker's First-Loss Cover absorbed the entire ${simResult.defaultLossPrincipal.toLocaleString()} default loss — depositors lost 0 principal!`
-                  : `COVER EXCEEDED: Default loss (${simResult.defaultLossPrincipal.toLocaleString()}) exceeded Broker Cover (${simResult.brokerCoverAbsorbed.toLocaleString()}), spilling ${simResult.depositorPrincipalLoss.toLocaleString()} onto vault depositors (your share: -${simResult.yourPrincipalLoss.toLocaleString()}).`}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================================================================== */}
-      {/* SUB-TAB 4: ARCHITECTURE GUIDE                                        */}
-      {/* ==================================================================== */}
-      {tab === 'guide' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="hud-panel rounded-xl p-4 space-y-2">
-            <div className="text-xs font-bold text-emerald-300">1. XLS-65 Single Asset Vaults</div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Protocol-native pooled accounts holding one asset (XRP, IOU like RLUSD, or XLS-33 MPT). Depositors
-              receive native <strong>XLS-33 MPT Vault Shares</strong>. Vaults can be open to anyone or gated via{' '}
-              <strong>XLS-80 Permissioned Domains</strong> for compliant KYC/AML pools.
-            </p>
-          </div>
-          <div className="hud-panel rounded-xl p-4 space-y-2">
-            <div className="text-xs font-bold text-amber-300">2. XLS-66 Native Lending Protocol</div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Plugs directly into XLS-65 Vaults for <strong>fixed-term, fixed-rate</strong> institutional credit.
-              Underwriters operate as <strong>Loan Brokers</strong>, posting on-ledger <strong>First-Loss Cover</strong>{' '}
-              that absorbs borrower defaults before regular depositors take any loss.
-            </p>
-          </div>
-          <div className="hud-panel rounded-xl p-4 space-y-2">
-            <div className="text-xs font-bold text-cyan-300">3. Zero Smart-Contract Risk</div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Because vault accounting, share minting, interest accrual, and default waterfalls run natively in{' '}
-              <code>xahaud</code> consensus C++, there are no re-entrancy exploits, flash-loan drains, or gas wars —
-              just ~3.5s deterministic settlement.
-            </p>
-          </div>
+          <pre className="rounded-xl bg-slate-950/90 border border-slate-800 p-4 text-[11px] font-mono text-emerald-200 max-h-96 overflow-auto">
+            {govReport
+              ? JSON.stringify(govReport, null, 2)
+              : '// Click "Poll Live Governance / UNL Report" to inspect active Xahau UNLReport validators and ledger governance parameters.'}
+          </pre>
         </div>
       )}
     </div>

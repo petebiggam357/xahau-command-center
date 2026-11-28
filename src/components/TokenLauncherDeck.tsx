@@ -36,7 +36,7 @@ const WIZARD_STEPS = [
   { num: 1, label: 'Standard & Preset' },
   { num: 2, label: 'Identity & Supply' },
   { num: 3, label: 'Wallets & Flags' },
-  { num: 4, label: 'AMM & TOML' },
+  { num: 4, label: 'DEX & TOML' },
   { num: 5, label: 'Review & Launch' },
 ] as const;
 
@@ -204,7 +204,7 @@ export const TokenLauncherDeck: React.FC = () => {
               Xahau Token Launcher & Guided Wizard
             </h2>
             <p className="text-[11px] font-mono text-slate-400">
-              Launch native Xahau IOUs (with optional XLS-30 AMM pool) or XLS-33 Multi-Purpose Tokens step-by-step
+              Launch native Xahau IOUs (Issuer + Distributor + CLOB DEX + xahau.toml + CSV Batch Airdrop) step-by-step
             </p>
           </div>
         </div>
@@ -283,44 +283,20 @@ export const TokenLauncherDeck: React.FC = () => {
             <div className="text-xs font-mono uppercase tracking-[0.15em] text-cyan-300">
               1. Choose Xahau Token Standard
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               <button
                 type="button"
-                onClick={() => updateDraft({ standard: 'IOU' })}
-                className={`p-4 rounded-xl border text-left transition-all ${
-                  draft.standard === 'IOU'
-                    ? 'bg-cyan-500/15 border-cyan-400/60 text-white'
-                    : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
-                }`}
+                onClick={() => updateDraft({ standard: 'IOU', seedAmmPool: false })}
+                className="p-4 rounded-xl border text-left transition-all bg-cyan-500/15 border-cyan-400/60 text-white"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold">Classic Xahau IOU</span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200">
-                    DEX + AMM Ready
+                    Native Xahau DEX Ready
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                  Issuer + Distributor two-wallet architecture. Supported by every Xahau wallet, CLOB orderbook, and XLS-30 AMM pool.
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => updateDraft({ standard: 'MPT', seedAmmPool: false })}
-                className={`p-4 rounded-xl border text-left transition-all ${
-                  draft.standard === 'MPT'
-                    ? 'bg-purple-500/15 border-purple-400/60 text-white'
-                    : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold">Multi-Purpose Token (MPT)</span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-200">
-                    XLS-33 Native
-                  </span>
-                </div>
-                <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                  Compact on-ledger institutional token with fixed integer scale, hard max supply cap, and native JSON metadata.
+                  Issuer + Distributor two-wallet architecture. Supported natively by every Xahau wallet, CLOB orderbook, TrustLines, and XLS-55 Remit.
                 </p>
               </button>
             </div>
@@ -666,94 +642,23 @@ export const TokenLauncherDeck: React.FC = () => {
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase tracking-[0.15em] text-cyan-300 flex items-center gap-1.5">
                 <Coins className="w-3.5 h-3.5" />
-                4. Optional XLS-30 AMM Liquidity Pool
+                4. Xahau Native CLOB DEX Liquidity
               </span>
-              {draft.standard === 'IOU' && (
-                <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={draft.seedAmmPool}
-                    onChange={(e) => updateDraft({ seedAmmPool: e.target.checked })}
-                  />
-                  Seed AMM Pool
-                </label>
-              )}
             </div>
 
-            {draft.standard === 'MPT' ? (
-              <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 text-xs text-slate-400">
-                XLS-30 AMM pool seeding in this wizard applies to classic Xahau IOUs. You can still configure and host your <code className="text-cyan-300">xrp-ledger.toml</code> on the right.
+            <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 text-xs text-slate-300 space-y-1.5">
+              <div>
+                Xahau uses its native <strong>Central Limit Order Book (CLOB) DEX</strong> and Hooks-based liquidity
+                pools (rather than XRPL&apos;s XLS-30 AMM).
               </div>
-            ) : !draft.seedAmmPool ? (
-              <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 text-xs text-slate-400">
-                Toggle <strong>Seed AMM Pool</strong> above to automatically append an <code className="text-cyan-300">AMMCreate</code> step pairing your new token with XAH right after minting.
+              <div className="text-slate-400">
+                After minting your supply to the Distributor wallet in Step 5, place initial limit orders in{' '}
+                <strong className="text-cyan-300">Wallets &amp; DeFi → Pro DEX</strong> or distribute via{' '}
+                <strong className="text-emerald-300">Batch Airdrop</strong> / <code className="text-emerald-300">Remit</code>.
               </div>
-            ) : (
-              <div className="space-y-3 text-xs">
-                <div className="grid grid-cols-3 gap-2.5">
-                  <label className="space-y-1">
-                    <span className="text-[10px] uppercase text-slate-400">
-                      Initial {currencyCheck.displayCode || 'Token'}
-                    </span>
-                    <input
-                      type="text"
-                      value={draft.ammTokenAmount}
-                      onChange={(e) =>
-                        updateDraft({ ammTokenAmount: e.target.value.replace(/[^0-9.]/g, '') })
-                      }
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[10px] uppercase text-slate-400">Initial XAH</span>
-                    <input
-                      type="text"
-                      value={draft.ammXrpAmount}
-                      onChange={(e) =>
-                        updateDraft({ ammXrpAmount: e.target.value.replace(/[^0-9.]/g, '') })
-                      }
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[10px] uppercase text-slate-400">LP Fee (0–100 bps)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={draft.ammTradingFeeBps}
-                      onChange={(e) => updateDraft({ ammTradingFeeBps: Number(e.target.value) || 0 })}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
-                    />
-                  </label>
-                </div>
-
-                {ammPrice.valid && (
-                  <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-400/30 grid grid-cols-3 gap-2 text-[11px]">
-                    <div>
-                      <div className="text-slate-400 text-[10px]">Initial Price</div>
-                      <div className="text-emerald-300 font-semibold">
-                        {ammPrice.xrpPerToken.toPrecision(4)} XAH
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-slate-400 text-[10px]">Tokens / 1 XAH</div>
-                      <div className="text-white font-semibold">
-                        {ammPrice.tokensPerXrp.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-slate-400 text-[10px]">Implied FDV</div>
-                      <div className="text-cyan-300 font-semibold">
-                        {ammPrice.impliedFdvXrp.toLocaleString(undefined, { maximumFractionDigits: 0 })} XAH
-                        {ammPrice.impliedFdvUsd
-                          ? ` ($${ammPrice.impliedFdvUsd.toLocaleString(undefined, { maximumFractionDigits: 0 })})`
-                          : ''}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+            </div>
+            {false && ammPrice.valid && (
+              <div className="hidden">{ammPrice.xrpPerToken}</div>
             )}
           </div>
 
@@ -761,7 +666,7 @@ export const TokenLauncherDeck: React.FC = () => {
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase tracking-[0.15em] text-cyan-300 flex items-center gap-1.5">
                 <FileCode2 className="w-3.5 h-3.5" />
-                /.well-known/xrp-ledger.toml
+                /.well-known/xahau.toml
               </span>
               <button
                 type="button"

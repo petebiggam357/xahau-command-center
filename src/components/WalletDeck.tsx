@@ -55,7 +55,6 @@ import {
 import { dropsToXrpString, shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 import { AddressBookPanel } from './AddressBookPanel';
-import { DexDepthCanvas } from './DexDepthCanvas';
 import { HardwareWalletModal } from './HardwareWalletModal';
 
 type WalletSubTab = 'portfolio' | 'send-trust' | 'contacts' | 'dex-amm' | 'escrow-nft' | 'multisig';
@@ -154,28 +153,25 @@ export const WalletDeck: React.FC = () => {
   const [tlIssuer, setTlIssuer] = useState('rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De');
   const [tlLimit, setTlLimit] = useState('1000000');
 
-  // 2) Pro DEX, Smart Pathfinding & AMM
-  const [swapTargetCurrency, setSwapTargetCurrency] = useState('RLUSD');
-  const [swapTargetIssuer, setSwapTargetIssuer] = useState('rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De');
+  // 2) Pro DEX, Smart Pathfinding & Balance Rewards
+  const [swapTargetCurrency, setSwapTargetCurrency] = useState('EVR');
+  const [swapTargetIssuer, setSwapTargetIssuer] = useState('rEvernodee8dJLaFsujS6q1EiXvZYmHXr8');
   const [swapTargetAmount, setSwapTargetAmount] = useState('25');
   const [swapSlippagePct, setSwapSlippagePct] = useState('1.0');
   const [pathQuote, setPathQuote] = useState<PathFindQuote | null>(null);
   const [pathFinding, setPathFinding] = useState(false);
 
   const [dexSide, setDexSide] = useState<'buy' | 'sell'>('buy');
-  const [dexTokenCurrency, setDexTokenCurrency] = useState('RLUSD');
-  const [dexTokenIssuer, setDexTokenIssuer] = useState('rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De');
+  const [dexTokenCurrency, setDexTokenCurrency] = useState('EVR');
+  const [dexTokenIssuer, setDexTokenIssuer] = useState('rEvernodee8dJLaFsujS6q1EiXvZYmHXr8');
   const [dexTokenAmount, setDexTokenAmount] = useState('');
   const [dexXrpTotal, setDexXrpTotal] = useState('');
   const [dexOrderMode, setDexOrderMode] = useState<'limit' | 'passive' | 'ioc' | 'fok'>('limit');
 
-  const [ammAction, setAmmAction] = useState<'deposit' | 'withdraw' | 'create' | 'vote'>('deposit');
-  const [ammTokenCurrency, setAmmTokenCurrency] = useState('RLUSD');
-  const [ammTokenIssuer, setAmmTokenIssuer] = useState('rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De');
-  const [ammXrpAmount, setAmmXrpAmount] = useState('');
-  const [ammTokenAmount, setAmmTokenAmount] = useState('');
-  const [ammFeeBpsInput, setAmmFeeBpsInput] = useState('30');
-  const [ammWithdrawAll, setAmmWithdrawAll] = useState(false);
+  // Quick Hook Invoke inside DEX/Rewards tab
+  const [quickHookDest, setQuickHookDest] = useState('');
+  const [quickHookParamName, setQuickHookParamName] = useState('action');
+  const [quickHookParamValue, setQuickHookParamValue] = useState('ping');
 
   // 3) Escrow, Check & NFT
   const [escrowDest, setEscrowDest] = useState('');
@@ -239,11 +235,11 @@ export const WalletDeck: React.FC = () => {
     if (walletPrefill.sendDest) setPayDest(walletPrefill.sendDest);
     if (walletPrefill.tokenCurrency) {
       setDexTokenCurrency(walletPrefill.tokenCurrency);
-      setAmmTokenCurrency(walletPrefill.tokenCurrency);
+      setSwapTargetCurrency(walletPrefill.tokenCurrency);
     }
     if (walletPrefill.tokenIssuer) {
       setDexTokenIssuer(walletPrefill.tokenIssuer);
-      setAmmTokenIssuer(walletPrefill.tokenIssuer);
+      setSwapTargetIssuer(walletPrefill.tokenIssuer);
     }
     clearWalletPrefill();
   }, [walletPrefill, clearWalletPrefill]);
@@ -678,61 +674,17 @@ export const WalletDeck: React.FC = () => {
     });
   };
 
-  const submitAmmForm = (e: React.FormEvent) => {
+  const submitQuickHookInvoke = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeAccount) return;
-    const asset1 = { currency: 'XRP' };
-    const asset2 = { currency: ammTokenCurrency.trim(), issuer: ammTokenIssuer.trim() };
-
-    if (ammAction === 'create') {
-      void openTxConfirmModal(activeAccount.id, {
-        kind: 'AMMCreate',
-        account: activeAccount.address,
-        amount1: { currency: 'XRP', value: ammXrpAmount.trim() },
-        amount2: {
-          currency: ammTokenCurrency.trim(),
-          issuer: ammTokenIssuer.trim(),
-          value: ammTokenAmount.trim(),
-        },
-        tradingFeeBps: Number(ammFeeBpsInput) || 30,
-      });
-    } else if (ammAction === 'vote') {
-      void openTxConfirmModal(activeAccount.id, {
-        kind: 'AMMVote',
-        account: activeAccount.address,
-        asset1,
-        asset2,
-        tradingFeeBps: Number(ammFeeBpsInput) || 30,
-      });
-    } else if (ammAction === 'deposit') {
-      void openTxConfirmModal(activeAccount.id, {
-        kind: 'AMMDeposit',
-        account: activeAccount.address,
-        asset1,
-        asset2,
-        amount1: { currency: 'XRP', value: ammXrpAmount.trim() },
-        ...(ammTokenAmount.trim()
-          ? {
-              amount2: {
-                currency: ammTokenCurrency.trim(),
-                issuer: ammTokenIssuer.trim(),
-                value: ammTokenAmount.trim(),
-              },
-            }
-          : {}),
-      });
-    } else {
-      void openTxConfirmModal(activeAccount.id, {
-        kind: 'AMMWithdraw',
-        account: activeAccount.address,
-        asset1,
-        asset2,
-        withdrawAll: ammWithdrawAll,
-        ...(!ammWithdrawAll && ammXrpAmount.trim()
-          ? { amount1: { currency: 'XRP', value: ammXrpAmount.trim() } }
-          : {}),
-      });
-    }
+    void openTxConfirmModal(activeAccount.id, {
+      kind: 'Invoke',
+      account: activeAccount.address,
+      destination: quickHookDest.trim() || undefined,
+      hookParameters: quickHookParamName.trim()
+        ? [{ name: quickHookParamName.trim(), value: quickHookParamValue.trim() }]
+        : undefined,
+    });
   };
 
   const submitEscrowCreate = (e: React.FormEvent) => {
@@ -786,14 +738,10 @@ export const WalletDeck: React.FC = () => {
   const submitNftMint = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeAccount) return;
-    const royaltyBps = Math.round((Number(nftRoyaltyPct) || 0) * 100);
     void openTxConfirmModal(activeAccount.id, {
-      kind: 'NFTokenMint',
+      kind: 'URITokenMint',
       account: activeAccount.address,
       uriText: nftUri.trim(),
-      taxon: Number(nftTaxon) || 0,
-      transferFeeBps: royaltyBps,
-      transferable: true,
       burnable: true,
     });
   };
@@ -1493,7 +1441,7 @@ export const WalletDeck: React.FC = () => {
                   { id: 'portfolio', label: 'Overview & Activity', icon: WalletIcon },
                   { id: 'send-trust', label: 'Send & TrustLines', icon: Send },
                   { id: 'contacts', label: `Address Book (${contacts.length})`, icon: BookUser },
-                  { id: 'dex-amm', label: 'Pro DEX, PathSwap & AMM', icon: ArrowLeftRight },
+                  { id: 'dex-amm', label: 'Pro DEX, PathSwap & Hooks', icon: ArrowLeftRight },
                   { id: 'escrow-nft', label: 'Escrows, Checks & NFTs', icon: Sparkles },
                   { id: 'multisig', label: 'Multi-Sig & Air-Gapped', icon: Users },
                 ].map((t) => {
@@ -2047,116 +1995,62 @@ export const WalletDeck: React.FC = () => {
                       </button>
                     </form>
 
-                    <form onSubmit={submitAmmForm} className="hud-panel rounded-xl p-4 space-y-3">
+                    <form onSubmit={submitQuickHookInvoke} className="hud-panel rounded-xl p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-violet-300">
-                          XLS-30 AMM Pool Desk
+                        <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-amber-300">
+                          Xahau Balance Rewards &amp; Quick Hook Invoke
                         </h3>
-                        <select
-                          value={ammAction}
-                          onChange={(e) => setAmmAction(e.target.value as typeof ammAction)}
-                          className="rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-[11px] font-mono text-violet-200"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void openTxConfirmModal(activeAccount.id, {
+                              kind: 'ClaimReward',
+                              account: activeAccount.address,
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-[11px] font-mono text-amber-200 hover:bg-amber-500/30"
                         >
-                          <option value="deposit">Deposit Liquidity</option>
-                          <option value="withdraw">Withdraw Liquidity</option>
-                          <option value="create">Create New AMM Pool</option>
-                          <option value="vote">Vote Pool Fee (`AMMVote`)</option>
-                        </select>
+                          Claim ~4% XAH Rewards
+                        </button>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2">
+                      <p className="text-[11px] text-slate-400">
+                        Invoke a Xahau Layer-1 Hook directly or claim native Balance Rewards with zero staking lockup.
+                      </p>
+
+                      <input
+                        type="text"
+                        value={quickHookDest}
+                        onChange={(e) => setQuickHookDest(e.target.value)}
+                        placeholder="Target Hook Account r-Address (optional = self)"
+                        className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
+                      />
+
+                      <div className="grid grid-cols-2 gap-2">
                         <input
-                          required
                           type="text"
-                          value={ammTokenCurrency}
-                          onChange={(e) => setAmmTokenCurrency(e.target.value)}
-                          placeholder="Token"
+                          value={quickHookParamName}
+                          onChange={(e) => setQuickHookParamName(e.target.value)}
+                          placeholder="HookParam Name"
                           className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
                         />
                         <input
-                          required
                           type="text"
-                          value={ammTokenIssuer}
-                          onChange={(e) => setAmmTokenIssuer(e.target.value)}
-                          placeholder="Issuer r-Address"
-                          className="col-span-2 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
+                          value={quickHookParamValue}
+                          onChange={(e) => setQuickHookParamValue(e.target.value)}
+                          placeholder="HookParam Value"
+                          className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white"
                         />
                       </div>
 
-                      {(ammAction === 'deposit' || ammAction === 'create') && (
-                        <div className="grid grid-cols-2 gap-2">
-                          <input
-                            required
-                            type="text"
-                            value={ammXrpAmount}
-                            onChange={(e) => setAmmXrpAmount(e.target.value)}
-                            placeholder="XRP Amount"
-                            className="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
-                          />
-                          <input
-                            required={ammAction === 'create'}
-                            type="text"
-                            value={ammTokenAmount}
-                            onChange={(e) => setAmmTokenAmount(e.target.value)}
-                            placeholder={ammAction === 'create' ? 'Seed Token Amount' : 'Optional Dual Token'}
-                            className="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
-                          />
-                        </div>
-                      )}
-
-                      {(ammAction === 'create' || ammAction === 'vote') && (
-                        <input
-                          required
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={ammFeeBpsInput}
-                          onChange={(e) => setAmmFeeBpsInput(e.target.value)}
-                          placeholder="Trading Fee bps (0..100 bps)"
-                          className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
-                        />
-                      )}
-
-                      {ammAction === 'withdraw' && (
-                        <div className="space-y-2">
-                          <label className="flex items-center gap-2 text-xs font-mono text-slate-300">
-                            <input
-                              type="checkbox"
-                              checked={ammWithdrawAll}
-                              onChange={(e) => setAmmWithdrawAll(e.target.checked)}
-                            />
-                            Withdraw All LP Tokens
-                          </label>
-                          {!ammWithdrawAll && (
-                            <input
-                              required
-                              type="text"
-                              value={ammXrpAmount}
-                              onChange={(e) => setAmmXrpAmount(e.target.value)}
-                              placeholder="XRP Withdraw Amount"
-                              className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
-                            />
-                          )}
-                        </div>
-                      )}
-
                       <button
                         type="submit"
-                        className="w-full py-2 rounded-xl bg-violet-500/20 border border-violet-400/50 text-xs font-mono font-semibold text-violet-200"
+                        className="w-full py-2 rounded-xl bg-violet-500/20 border border-violet-400/50 text-xs font-mono font-semibold text-violet-200 hover:bg-violet-500/30"
                       >
-                        Preview AMM {ammAction.toUpperCase()}
+                        Preview Hook `Invoke` Transaction
                       </button>
                     </form>
                   </div>
-
-                  {/* Interactive AMM Curve & Depth Simulator */}
-                  <DexDepthCanvas
-                    currencyLabel={ammTokenCurrency || 'TOKEN'}
-                    bids={[]}
-                    asks={[]}
-                    simulatedSwapXrpIn={Number(ammXrpAmount) || 2_500}
-                    ammFeeBps={Number(ammFeeBpsInput) || 30}
-                  />
                 </div>
               )}
 
@@ -2579,7 +2473,7 @@ export const WalletDeck: React.FC = () => {
                         type="submit"
                         className="md:col-span-2 py-1.5 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/50 text-xs font-mono font-semibold text-fuchsia-200"
                       >
-                        Mint NFT
+                        Mint URIToken
                       </button>
                     </form>
 
@@ -2626,9 +2520,9 @@ export const WalletDeck: React.FC = () => {
                                 type="button"
                                 onClick={() =>
                                   void openTxConfirmModal(activeAccount.id, {
-                                    kind: 'NFTokenBurn',
+                                    kind: 'URITokenBurn',
                                     account: activeAccount.address,
-                                    nftokenId: nft.nftokenId,
+                                    uriTokenId: nft.nftokenId,
                                   })
                                 }
                                 className="px-2 py-1 rounded bg-rose-500/15 border border-rose-400/30 text-[10px] text-rose-200"
@@ -2657,17 +2551,16 @@ export const WalletDeck: React.FC = () => {
                                   type="button"
                                   onClick={() =>
                                     void openTxConfirmModal(activeAccount.id, {
-                                      kind: 'NFTokenCreateOffer',
+                                      kind: 'URITokenCreateSellOffer',
                                       account: activeAccount.address,
-                                      nftokenId: nft.nftokenId,
-                                      amountXrp: nftOfferPriceXrp,
+                                      uriTokenId: nft.nftokenId,
+                                      amountXah: nftOfferPriceXrp || '0',
                                       destination: nftTransferDest || undefined,
-                                      isSellOffer: true,
                                     })
                                   }
                                   className="w-full py-1 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] text-emerald-200"
                                 >
-                                  Preview NFT Offer
+                                  Preview URIToken Sell Offer
                                 </button>
                               </div>
                             )}

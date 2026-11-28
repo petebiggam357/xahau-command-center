@@ -42,10 +42,10 @@ const NAV_GROUPS: Array<{
   {
     title: 'Xahau Studios',
     items: [
-      { id: 'launcher', label: 'Token Launcher', subtitle: 'IOU & Batch Airdrops', icon: Rocket },
+      { id: 'launcher', label: 'Token Launcher', subtitle: 'IOU, TOML & Airdrops', icon: Rocket },
       { id: 'nftstudio', label: 'URIToken Studio', subtitle: 'XLS-35 Mint & Offers', icon: Image },
-      { id: 'vaults', label: 'Hooks & Credit', subtitle: 'Hooks, Rewards & Vaults', icon: Landmark },
-      { id: 'primitives', label: 'Primitives', subtitle: 'Remit, Clawback & TOML', icon: Building2 },
+      { id: 'vaults', label: 'Hooks & Rewards', subtitle: 'ClaimReward, Invoke & Gov', icon: Landmark },
+      { id: 'primitives', label: 'Xahau Primitives', subtitle: 'Remit, Clawback & TOML', icon: Building2 },
     ],
   },
   {
