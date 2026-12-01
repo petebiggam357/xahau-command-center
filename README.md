@@ -1,18 +1,19 @@
-<div align="center">
+<p align="center">
+  <img src="docs/banner.svg" alt="XAHAU Command Center — Real-Time Xahau Telemetry, Hooks &amp; Rewards Studio, Rust Vault, Docker Node &amp; MCP Hub" width="100%" />
+</p>
 
-<img src="build/icon.svg" alt="XAHAU Command Center Logo" width="112" height="112" />
+<p align="center">
+  <a href="https://github.com/petebiggam357/xahau-command-center/releases"><img src="https://img.shields.io/badge/version-v0.0.3--alpha-fbbf24?style=for-the-badge" alt="Version" /></a>
+  <a href="#xahau-network-support"><img src="https://img.shields.io/badge/network-Xahau%2021337%20%E2%80%A2%20Testnet%2021338-22d3ee?style=for-the-badge" alt="Network" /></a>
+  <a href="#cross-platform-packaging"><img src="https://img.shields.io/badge/platforms-Linux%20%E2%80%A2%20Windows%20%E2%80%A2%20macOS-34d399?style=for-the-badge" alt="Platforms" /></a>
+  <a href="#security--vault-architecture"><img src="https://img.shields.io/badge/security-Rust%20Argon2id%20%E2%80%A2%20PQC%20%E2%80%A2%20MCP-a78bfa?style=for-the-badge" alt="Security" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748b?style=for-the-badge" alt="License" /></a>
+</p>
 
-# XAHAU Command Center
-
-**Real-Time Cross-Platform Xahau Network Telemetry, Hooks / Balance Rewards / XLS-35 URITokens / XLS-55 Remit Studio, Agent & Local MCP Hub, 3D Holographic Globe, Encrypted Multi-Wallet Vault, 1-Click Docker `xahaud` Node Manager & SQLite Analytics**
-
-[![Version](https://img.shields.io/badge/version-v0.0.3--alpha-fbbf24?style=flat-square)](CHANGELOG.md)
-[![Network](https://img.shields.io/badge/network-Xahau%2021337%20%7C%20Testnet%2021338-22d3ee?style=flat-square)](#xahau-network-support)
-[![Platforms](https://img.shields.io/badge/platforms-AppImage%20%7C%20exe%20%7C%20dmg-34d399?style=flat-square)](#cross-platform-packaging)
-[![Security](https://img.shields.io/badge/vault-Rust%20Argon2id%20%2B%20Ledger%20%2B%20Trezor%20%2B%20Cold%20QR-a78bfa?style=flat-square)](#security--vault-architecture)
-[![License](https://img.shields.io/badge/license-MIT-64748b?style=flat-square)](LICENSE)
-
-</div>
+<p align="center">
+  <strong>Command the live Xahau Network in real time — zero custody, local-first, and agent-ready.</strong><br/>
+  Desktop App (<code>.AppImage</code>, <code>.exe</code>, <code>.dmg</code>) • Hooks / Rewards / URITokens / Remit • 3D Consensus Globe • Rust Argon2id Vault • 1-Click Docker <code>xahaud</code> • Built-In MCP Server
+</p>
 
 ---
 
