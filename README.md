@@ -21,6 +21,32 @@
 
 **XAHAU Command Center** is a cross-platform desktop application (Linux `.AppImage`, Windows `.exe`, macOS `.dmg`) engineered to make the live **Xahau Network** (`NetworkID 21337` Mainnet & `21338` Testnet / JSHooks Devnet) visually tangible and agent-ready in real time—combining an embedded loopback-only **Agent & MCP Hub** (14 tiered MCP tools + slide-over Copilot drawer), a 60fps consensus & transaction visualization engine, a lit **3D Holographic Validator Globe** with Fresnel atmosphere & traveling consensus arcs, **Xahau Native Protocol Support** (**Balance Rewards `ClaimReward`**, **Smart Contract Hooks `SetHook`/`Invoke`/`CronSet`**, **XLS-35 `URIToken*`**, and **XLS-55 `Remit`**), live **Token Discovery & Pro DEX OHLCV Charts** (`XAH/USD` + on-ledger CLOB orderbooks), an encrypted Rust Argon2id multi-wallet vault (`xahau-vault-sidecar`) with **strict Locked Privacy Shield & configurable Auto-Lock Timeout**, a 1-click Docker **`xahaud`** node manager with `xahaud.cfg` diff studio, and embedded SQLite analytics with CoinTracker/Koinly tax CSV export.
 
+<div align="center">
+
+![XAHAU Command Center Animated Feature Tour](docs/media/xahau-command-center-tour.gif)
+
+*Full 1080p Launch Promo Video: [`docs/media/xahau-command-center-promo.mp4`](docs/media/xahau-command-center-promo.mp4)*
+
+</div>
+
+### Visual Screenshot Tour
+
+| Command Deck (Consensus, Particle River & L1 Hooks Heartbeat) | Wallets, Balance Rewards & Pro DeFi Studio (Rust Argon2id Vault) |
+| :---: | :---: |
+| ![Command Deck](docs/media/screenshots/01-command-deck.png) | ![Wallets & DeFi](docs/media/screenshots/02-wallets-defi.png) |
+
+| 3D Holographic Xahau Validator & Consensus Globe | Tokens & Pro DEX Charts (EVR / XAH/USD OHLCV & CLOB) |
+| :---: | :---: |
+| ![3D Holographic Globe](docs/media/screenshots/03-3d-globe.png) | ![Tokens & Pro DEX](docs/media/screenshots/04-tokens-dex.png) |
+
+| XLS-35 URIToken Studio & Collection Batch Minter | Hooks, Balance Rewards Sweeper, SetHook & CronSet Studio |
+| :---: | :---: |
+| ![URIToken Studio](docs/media/screenshots/05-uritoken-studio.png) | ![Hooks & Rewards Studio](docs/media/screenshots/06-hooks-rewards.png) |
+
+| My Node Ops, Node Health Doctor & 1-Click Docker `xahaud` | Xahau Academy — 6 Interactive 60fps Protocol Animations |
+| :---: | :---: |
+| ![My Node Ops](docs/media/screenshots/07-node-ops.png) | ![Xahau Academy Animations](docs/media/screenshots/08-xahau-academy-animations.png) |
+
 ---
 
 ## Xahau Network Support
