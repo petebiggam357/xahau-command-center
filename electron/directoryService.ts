@@ -154,7 +154,7 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 10_000): Promise
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'XAHAU-Command-Center/0.0.4-alpha',
+        'User-Agent': 'XAHAU-Command-Center/0.1.0-beta',
       },
     });
     if (!res.ok) {

@@ -457,3 +457,63 @@ export function decodeBurn2MintImport(
     warnings,
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. Balance Rewards (`ClaimReward`) Income & Cumulative Trend (v0.1.0-beta)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface ClaimRewardHistoryEntry {
+  timestamp: number;
+  txHash: string;
+  account: string;
+  amountXah: number;
+}
+
+export interface ClaimRewardHistorySummary {
+  claimCount: number;
+  totalClaimedXah: number;
+  totalClaimedUsd: number;
+  entries: ClaimRewardHistoryEntry[];
+  cumulativeSeries: Array<{ timestamp: number; cumulativeXah: number }>;
+}
+
+export function summarizeClaimRewardHistory(
+  journal: Array<{
+    txType?: string;
+    hash?: string;
+    account?: string;
+    amountDisplay?: string;
+    timestamp?: number;
+  }>,
+  xahUsdPrice = 0
+): ClaimRewardHistorySummary {
+  const entries: ClaimRewardHistoryEntry[] = [];
+  for (const row of journal ?? []) {
+    if (row.txType !== 'ClaimReward') continue;
+    const rawAmt = String(row.amountDisplay ?? '0').replace(/[^0-9.]/g, '');
+    const parsed = Number(rawAmt);
+    const amountXah = Number.isFinite(parsed) ? parsed : 0;
+    entries.push({
+      timestamp: Number(row.timestamp ?? Date.now()),
+      txHash: String(row.hash ?? ''),
+      account: String(row.account ?? ''),
+      amountXah,
+    });
+  }
+
+  entries.sort((a, b) => a.timestamp - b.timestamp);
+
+  let running = 0;
+  const cumulativeSeries = entries.map((e) => {
+    running = Number((running + e.amountXah).toFixed(6));
+    return { timestamp: e.timestamp, cumulativeXah: running };
+  });
+
+  return {
+    claimCount: entries.length,
+    totalClaimedXah: running,
+    totalClaimedUsd: Number((running * (Number.isFinite(xahUsdPrice) ? xahUsdPrice : 0)).toFixed(2)),
+    entries: [...entries].reverse(),
+    cumulativeSeries,
+  };
+}

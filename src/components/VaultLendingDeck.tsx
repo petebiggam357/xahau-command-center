@@ -62,6 +62,10 @@ export const VaultLendingDeck: React.FC = () => {
   const openTxConfirmModal = useCommandStore((s) => s.openTxConfirmModal);
   const setActiveTab = useCommandStore((s) => s.setActiveTab);
   const inspectQuery = useCommandStore((s) => s.inspectQuery);
+  const streamStatus = useCommandStore((s) => s.streamStatus);
+  const connectNetwork = useCommandStore((s) => s.connectNetwork);
+  const [playgroundNote, setPlaygroundNote] = useState<string | null>(null);
+  const [faucetBusy, setFaucetBusy] = useState(false);
 
   const activeAccount =
     vaultStatus.accounts.find((a) => a.id === selectedWalletId) ?? vaultStatus.accounts[0] ?? null;
@@ -865,6 +869,69 @@ export const VaultLendingDeck: React.FC = () => {
       {/* TAB 2: SETHOOK (REFERENCE HASH + WASM), RECIPES, INVOKE & SMART HOOKSTATE DECODER */}
       {subTab === 'hooks' && (
         <div className="space-y-4">
+          {/* v0.1.0-beta: 1-Click JSHooks / Testnet Playground Strip */}
+          <div className="hud-panel rounded-2xl p-3.5 border border-cyan-500/30 bg-cyan-500/5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-mono uppercase tracking-[0.14em] text-cyan-300 flex items-center gap-1.5">
+                <Cpu className="w-4 h-4" />
+                JSHooks &amp; Xahau Testnet 1-Click Hook Playground
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Current Network: <span className="text-amber-300 font-mono">{streamStatus.networkId}</span> ({streamStatus.endpoint}). Switch to JSHooks Devnet (`21338`), fund your active wallet from the faucet, and test `SetHook` / `Invoke` safely with zero mainnet XAH risk.
+              </p>
+              {playgroundNote && (
+                <div className="text-[11px] font-mono text-emerald-300 mt-1">{playgroundNote}</div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await connectNetwork('devnet');
+                  setPlaygroundNote('Switched to Xahau JSHooks Devnet (NetworkID 21338).');
+                }}
+                className="px-3 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-xs font-mono text-cyan-100 hover:bg-cyan-500/30"
+              >
+                Switch to JSHooks Devnet
+              </button>
+              <button
+                type="button"
+                disabled={!activeAccount || faucetBusy}
+                onClick={async () => {
+                  if (!activeAccount) return;
+                  setFaucetBusy(true);
+                  try {
+                    const res = await getXrplBridge().walletFundFaucet(
+                      activeAccount.address,
+                      streamStatus.networkId === 'mainnet' ? 'testnet' : streamStatus.networkId
+                    );
+                    setPlaygroundNote(
+                      res.ok
+                        ? `Faucet funded ${shortenAddress(activeAccount.address)} on Xahau Testnet/Devnet.`
+                        : res.error || 'Faucet request failed'
+                    );
+                  } finally {
+                    setFaucetBusy(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-xs font-mono text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+              >
+                {faucetBusy ? 'Funding…' : '1-Click Faucet Fund'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  applyHookRecipe('payment-firewall');
+                  setHookSlotIndex(0);
+                  setPlaygroundNote('Loaded Payment Firewall Hook recipe into Slot 0.');
+                }}
+                className="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-xs font-mono text-amber-100 hover:bg-amber-500/30"
+              >
+                Load Starter Recipe
+              </button>
+            </div>
+          </div>
+
           {/* Curated Xahau Hook Configuration Recipes */}
           <div className="hud-panel rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between">

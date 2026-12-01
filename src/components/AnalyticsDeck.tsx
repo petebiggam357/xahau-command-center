@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { getXrplBridge } from '../services/xrplBridge';
 import type { HudThemeId, SqliteAnalyticsSummary, TrayAndUpdaterSettings } from '../shared/types';
+import { summarizeClaimRewardHistory } from '../shared/v004Utils';
 import { computeAssetAllocation } from '../shared/v020Utils';
 import { shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
@@ -53,6 +54,30 @@ export const AnalyticsDeck: React.FC = () => {
       ),
     [walletPortfolio, marketPrice.xrpUsd]
   );
+
+  const rewardHistory = useMemo(() => {
+    const combined = [
+      ...(summary?.recentJournal ?? []).map((j) => ({
+        txType: j.txType,
+        hash: j.hash,
+        account: j.account,
+        amountDisplay: j.amountDisplay,
+        timestamp: j.timestamp,
+      })),
+      ...(walletPortfolio?.recentTransactions ?? []).map((t) => ({
+        txType: t.txType,
+        hash: t.hash,
+        account: t.account,
+        amountDisplay: t.amountDisplay,
+        timestamp: t.timestamp,
+      })),
+    ];
+    const dedup = new Map<string, (typeof combined)[number]>();
+    for (const item of combined) {
+      dedup.set(item.hash || `${item.timestamp}-${item.amountDisplay}`, item);
+    }
+    return summarizeClaimRewardHistory(Array.from(dedup.values()), marketPrice.xrpUsd ?? 0);
+  }, [summary?.recentJournal, walletPortfolio?.recentTransactions, marketPrice.xrpUsd]);
 
   const loadAll = async () => {
     setLoading(true);
@@ -230,6 +255,45 @@ export const AnalyticsDeck: React.FC = () => {
           <div className="text-[10px] font-mono text-slate-500 truncate">
             Database File: {summary?.dbPath || 'command-center.sqlite'}
           </div>
+
+          {/* v0.1.0-beta: Balance Rewards (ClaimReward) Income & Cumulative Trend */}
+          <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-amber-300 font-semibold">
+                Balance Rewards (`ClaimReward`) Income
+              </div>
+              <span className="text-xs font-mono font-bold text-emerald-300">
+                +{rewardHistory.totalClaimedXah.toLocaleString(undefined, { maximumFractionDigits: 4 })} XAH
+                {rewardHistory.totalClaimedUsd > 0 ? ` ($${rewardHistory.totalClaimedUsd.toFixed(2)})` : ''}
+              </span>
+            </div>
+            <div className="text-[11px] font-mono text-slate-400">
+              {rewardHistory.claimCount} recorded `ClaimReward` event(s) — included automatically in CoinTracker / Koinly Tax CSV exports.
+            </div>
+            {rewardHistory.cumulativeSeries.length > 0 && (
+              <svg viewBox="0 0 300 48" className="w-full h-12 rounded bg-slate-950/70 border border-slate-800/80">
+                {(() => {
+                  const pts = rewardHistory.cumulativeSeries;
+                  const maxVal = Math.max(1, pts[pts.length - 1].cumulativeXah);
+                  const coords = pts.map((p, idx) => {
+                    const x = pts.length === 1 ? 150 : 10 + (idx / (pts.length - 1)) * 280;
+                    const y = 40 - (p.cumulativeXah / maxVal) * 30;
+                    return `${x.toFixed(1)},${y.toFixed(1)}`;
+                  });
+                  return (
+                    <polyline
+                      fill="none"
+                      stroke="#fbbf24"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      points={coords.join(' ')}
+                    />
+                  );
+                })()}
+              </svg>
+            )}
+          </div>
         </div>
 
         {/* System Tray, Node Watchdog & Auto-Updater */}
@@ -286,7 +350,7 @@ export const AnalyticsDeck: React.FC = () => {
               <span className="text-slate-400 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
                 Installed Release:{' '}
-                <strong className="text-white">v{trayState?.currentVersion ?? '0.0.4-alpha'}</strong>
+                <strong className="text-white">v{trayState?.currentVersion ?? '0.1.0-beta'}</strong>
               </span>
               <div className="flex items-center gap-1.5">
                 <button

@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.1.0-beta] — 2026-12-01
+
+### Added — Beta Graduation: Hardened Multi-OS CI (macOS `.dmg` Fix), Local Copilot Xahau Routing, JSHooks Devnet Playground & Balance Rewards Trend Analytics
+- **Natural-Language Local Copilot Routing for All 4 Xahau-Native MCP Tools (*Agent & MCP Hub*):**
+  - Upgraded the zero-API-key Local Copilot (`xahau-command-router-v1`) to route plain-English prompts directly to `xahau_rewards_status`, `xahau_reserve_audit`, `xahau_hook_state_decode`, and `xahau_draft_claim_reward` (Tier 3 Human-in-the-Loop modal).
+- **1-Click JSHooks & Xahau Testnet Hook Playground (*Hooks & Rewards Studio*):**
+  - Added a quick-launch playground bar inside **SetHook, Recipes & State** with 1-click **Switch to JSHooks Devnet (`21338`)**, **1-Click Faucet Fund**, and **Load Starter Recipe** so Hook developers can test `SetHook` / `Invoke` end-to-end with zero Mainnet XAH risk.
+- **Balance Rewards (`ClaimReward`) Income & Cumulative Trend (*Analytics & Tray*):**
+  - Added a live **Balance Rewards Income** card summarizing recorded `ClaimReward` events in XAH & USD with a cumulative SVG sparkline, automatically tagged for CoinTracker/Koinly tax CSV exports.
+- **Hardened Multi-OS Release CI (`.github/workflows/build.yml`):**
+  - Added `CSC_IDENTITY_AUTO_DISCOVERY: false`, explicit job timeouts (`timeout-minutes: 30`), and per-ref concurrency guards so Linux `.AppImage`, Windows `.exe`, and macOS `.dmg` all build and attach reliably on tag releases.
+
+---
+
 ## [0.0.4-alpha] — 2026-12-01
 
 ### Added — Xahau Reserve & Dust Sweeper, Multi-Slot Hook Chain (`0–9`) & `HookGrants`, Evernode Host Inspector, Burn2Mint (`Import`) Proof Decoder & 18 MCP Tools

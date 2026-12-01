@@ -608,6 +608,48 @@ export function parseNaturalLanguageAgentIntent(prompt: string): ParsedAgentTool
   if (!clean) return [];
   const lower = clean.toLowerCase();
 
+  // 0) Xahau-native Local Copilot routes (v0.1.0-beta): ClaimReward, Balance Rewards, Reserve Audit, HookState
+  if (/\b(?:claim|harvest|collect)\b.*\breward/i.test(clean)) {
+    const issuerMatch = clean.match(/\b(r[1-9A-HJ-NP-Za-km-z]{24,34})\b/);
+    return [
+      {
+        toolName: 'xahau_draft_claim_reward',
+        args: issuerMatch ? { issuer: issuerMatch[1] } : {},
+      },
+    ];
+  }
+
+  const hookStateMatch = clean.match(
+    /\b(?:hook\s*state|namespace|decode\s+hook)\b.*?\b(r[1-9A-HJ-NP-Za-km-z]{24,34})\b.*?\b([0-9A-Fa-f]{64})\b/i
+  );
+  if (hookStateMatch) {
+    return [
+      {
+        toolName: 'xahau_hook_state_decode',
+        args: {
+          account: hookStateMatch[1],
+          namespaceId: hookStateMatch[2].toUpperCase(),
+        },
+      },
+    ];
+  }
+
+  if (/\b(?:audit|sweep|reclaim|check)\b.*\b(?:reserve|dust|trustline)/i.test(clean)) {
+    const addrMatch = clean.match(/\b(r[1-9A-HJ-NP-Za-km-z]{24,34})\b/);
+    if (addrMatch) {
+      return [{ toolName: 'xahau_reserve_audit', args: { address: addrMatch[1] } }];
+    }
+    return [{ toolName: 'xrpl_get_wallet_portfolio', args: {} }];
+  }
+
+  if (/\b(?:balance\s+rewards?|check\s+.*rewards?|rewards?\s+status|apy)\b/i.test(clean)) {
+    const addrMatch = clean.match(/\b(r[1-9A-HJ-NP-Za-km-z]{24,34})\b/);
+    if (addrMatch) {
+      return [{ toolName: 'xahau_rewards_status', args: { address: addrMatch[1] } }];
+    }
+    return [{ toolName: 'xrpl_get_wallet_portfolio', args: {} }];
+  }
+
   // 1) Draft Payment: "send 10 XRP to r..." or "pay 25 RIP:rIssuer to rDest"
   const sendMatch = clean.match(
     /\b(?:send|pay|transfer|draft\s+payment)\s+(\d+(?:\.\d+)?)\s+([A-Za-z0-9_$-]{2,20})(?:[:.](r[1-9A-HJ-NP-Za-km-z]{24,34}))?\s+to\s+(r[1-9A-HJ-NP-Za-km-z]{24,34})(?:.*?\btag\s+(\d+))?/i

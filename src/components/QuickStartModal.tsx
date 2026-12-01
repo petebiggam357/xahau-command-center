@@ -50,7 +50,7 @@ export const QuickStartModal: React.FC = () => {
           </div>
           <div>
             <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400">
-              XAHAU Command Center • v0.0.4-alpha
+              XAHAU Command Center • v0.1.0-beta
             </div>
             <h2 className="text-lg font-bold text-white">
               Welcome to Your Xahau Mission Control

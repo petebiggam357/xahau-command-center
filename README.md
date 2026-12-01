@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/petebiggam357/xahau-command-center/releases"><img src="https://img.shields.io/badge/version-v0.0.4--alpha-fbbf24?style=for-the-badge" alt="Version" /></a>
+  <a href="https://github.com/petebiggam357/xahau-command-center/releases"><img src="https://img.shields.io/badge/version-v0.1.0--beta-fbbf24?style=for-the-badge" alt="Version" /></a>
   <a href="#xahau-network-support"><img src="https://img.shields.io/badge/network-Xahau%2021337%20%E2%80%A2%20Testnet%2021338-22d3ee?style=for-the-badge" alt="Network" /></a>
   <a href="#cross-platform-packaging"><img src="https://img.shields.io/badge/platforms-Linux%20%E2%80%A2%20Windows%20%E2%80%A2%20macOS-34d399?style=for-the-badge" alt="Platforms" /></a>
   <a href="#security--vault-architecture"><img src="https://img.shields.io/badge/security-Rust%20Argon2id%20%E2%80%A2%20PQC%20%E2%80%A2%20MCP-a78bfa?style=for-the-badge" alt="Security" /></a>
@@ -140,18 +140,18 @@ flowchart LR
 
 ## Quick Start
 
-### Option 1: Launch a Packaged Release (`v0.0.4-alpha`)
+### Option 1: Launch a Packaged Release (`v0.1.0-beta`)
 
 Download the package for your operating system from the **Releases** page:
 
 - **Linux (`.AppImage`):**
   ```bash
-  chmod +x XAHAU-Command-Center-0.0.4-alpha-linux-x86_64.AppImage
-  ./XAHAU-Command-Center-0.0.4-alpha-linux-x86_64.AppImage
+  chmod +x XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage
+  ./XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage
   ```
   > **Ubuntu / Debian tip:** If AppArmor user-namespace restrictions or missing FUSE2 prevent direct launch, run with `--appimage-extract-and-run --no-sandbox`. On first AppImage launch, the desktop dock icon is automatically registered in `~/.local/share/icons` and `~/.local/share/applications`.
-- **Windows (`.exe`):** Run `XAHAU-Command-Center-0.0.4-alpha-win-x64-setup.exe` (installer) or `XAHAU-Command-Center-0.0.4-alpha-win-x64-portable.exe` (standalone portable binary).
-- **macOS (`.dmg`):** Open `XAHAU-Command-Center-0.0.4-alpha-mac-arm64.dmg` (Apple Silicon) and drag **XAHAU Command Center** to Applications.
+- **Windows (`.exe`):** Run `XAHAU-Command-Center-0.1.0-beta-win-x64-setup.exe` (installer) or `XAHAU-Command-Center-0.1.0-beta-win-x64-portable.exe` (standalone portable binary).
+- **macOS (`.dmg`):** Open `XAHAU-Command-Center-0.1.0-beta-mac-arm64.dmg` (Apple Silicon) and drag **XAHAU Command Center** to Applications.
 
 #### Verify Release Checksums (SHA-256)
 
@@ -165,7 +165,7 @@ sha256sum -c SHA256SUMS-linux.txt
 shasum -a 256 -c SHA256SUMS-mac.txt
 
 # Windows (PowerShell)
-Get-FileHash .\XAHAU-Command-Center-0.0.4-alpha-win-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\XAHAU-Command-Center-0.1.0-beta-win-x64-setup.exe -Algorithm SHA256
 ```
 
 ### Option 2: Run From Source (Development)
@@ -183,7 +183,7 @@ npm run dev
 ```bash
 cargo test --manifest-path rust-vault/Cargo.toml  # 2 Rust Argon2id + ed25519/secp256k1 unit tests
 npm run typecheck                                 # Strict TS checks for renderer & Electron
-npm test                                          # 142 Vitest tests across 23 suites
+npm test                                          # 144 Vitest tests across 23 suites
 npm run build                                     # Vite + esbuild + staged Rust sidecar
 ```
 
@@ -207,9 +207,9 @@ Open **My Node Ops** in the left navigation rail:
 ## Cross-Platform Packaging
 
 ```bash
-npm run dist:linux   # -> release/XAHAU-Command-Center-0.0.4-alpha-linux-x86_64.AppImage
-npm run dist:win     # -> release/XAHAU-Command-Center-0.0.4-alpha-win-x64-{setup,portable}.exe
-npm run dist:mac     # -> release/XAHAU-Command-Center-0.0.4-alpha-mac-arm64.dmg
+npm run dist:linux   # -> release/XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage
+npm run dist:win     # -> release/XAHAU-Command-Center-0.1.0-beta-win-x64-{setup,portable}.exe
+npm run dist:mac     # -> release/XAHAU-Command-Center-0.1.0-beta-mac-arm64.dmg
 ```
 
 ---

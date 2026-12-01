@@ -141,7 +141,7 @@ const SHOWCASE_PRELOAD_JS = `
   window.xrplApi = {
     isElectron: true,
     platform: 'linux',
-    version: '0.0.4-alpha',
+    version: '0.1.0-beta',
     connectNetwork: async () => ({ connected: true, connecting: false, networkId: 'mainnet', chainNetworkId: 21337, endpoint: 'wss://xahau.network/ (Mainnet 21337)', latencyMs: 14, serverLoadFactor: 1, serverVersion: '2025.6.2-xahaud', peerCount: 22, consensusPhase: 'accepted' }),
     getStreamStatus: async () => ({ connected: true, connecting: false, networkId: 'mainnet', chainNetworkId: 21337, endpoint: 'wss://xahau.network/ (Mainnet 21337)', latencyMs: 14, serverLoadFactor: 1, serverVersion: '2025.6.2-xahaud', peerCount: 22, consensusPhase: 'accepted' }),
     rpcRequest: async (cmd) => {
@@ -192,9 +192,9 @@ const SHOWCASE_PRELOAD_JS = `
     didResolveAccount: async () => ({ ok: false, did: '', address: '' }),
     analyticsGetSummary: async () => ({ dbPath: 'command-center.sqlite', dbSizeBytes: 1620000, recordedLedgers: 5120, recordedTxJournal: 248, avgTpsRecent: 34.8, avgFeeDropsRecent: 10, peakTxnLedger: { ledgerIndex: 14795812, txnCount: 164 }, recentJournal: [], ledgerSeries: [] }),
     analyticsExportCsv: async () => ({ ok: true }),
-    systemGetTrayUpdaterState: async () => ({ minimizeToTray: true, nodeWatchdogEnabled: true, currentVersion: '0.0.4-alpha', updateState: 'not-available' }),
-    systemUpdateTraySettings: async () => ({ minimizeToTray: true, nodeWatchdogEnabled: true, currentVersion: '0.0.4-alpha', updateState: 'idle' }),
-    systemCheckForUpdates: async () => ({ minimizeToTray: true, nodeWatchdogEnabled: true, currentVersion: '0.0.4-alpha', updateState: 'not-available' }),
+    systemGetTrayUpdaterState: async () => ({ minimizeToTray: true, nodeWatchdogEnabled: true, currentVersion: '0.1.0-beta', updateState: 'not-available' }),
+    systemUpdateTraySettings: async () => ({ minimizeToTray: true, nodeWatchdogEnabled: true, currentVersion: '0.1.0-beta', updateState: 'idle' }),
+    systemCheckForUpdates: async () => ({ minimizeToTray: true, nodeWatchdogEnabled: true, currentVersion: '0.1.0-beta', updateState: 'not-available' }),
     systemDownloadUpdate: async () => ({ ok: true }),
     systemInstallUpdate: async () => ({ ok: true }),
     systemInstallLocalAppImage: async () => ({ ok: true }),

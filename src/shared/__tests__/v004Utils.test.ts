@@ -7,7 +7,9 @@ import {
   EVERNODE_EVR_ISSUER,
   formatHookGrants,
   normalizeHookSlotIndex,
+  summarizeClaimRewardHistory,
 } from '../v004Utils';
+import { parseNaturalLanguageAgentIntent } from '../mcpAgentUtils';
 import type { WalletPortfolioSnapshot } from '../types';
 
 function makePortfolio(overrides: Partial<WalletPortfolioSnapshot> = {}): WalletPortfolioSnapshot {
@@ -135,5 +137,53 @@ describe('v0.0.4-alpha Evernode Host & Burn2Mint Import Decoders', () => {
     expect(report.hasEmbeddedJson).toBe(true);
     expect(report.mintedXahDisplay).toBe('15 XAH');
     expect(report.warnings).toHaveLength(0);
+  });
+});
+
+describe('v0.1.0-beta Local Copilot Xahau Routing & ClaimReward Trend', () => {
+  it('routes plain-English Xahau prompts to the 4 Xahau-native MCP tools', () => {
+    const claimPlan = parseNaturalLanguageAgentIntent('claim my XAH rewards');
+    expect(claimPlan[0]?.toolName).toBe('xahau_draft_claim_reward');
+
+    const auditPlan = parseNaturalLanguageAgentIntent(
+      'audit reserves for rEvernodee8dJLaFsujS6q1EiXvZYmHXr8'
+    );
+    expect(auditPlan[0]).toEqual({
+      toolName: 'xahau_reserve_audit',
+      args: { address: 'rEvernodee8dJLaFsujS6q1EiXvZYmHXr8' },
+    });
+
+    const rewardsPlan = parseNaturalLanguageAgentIntent(
+      'check balance rewards for rEvernodee8dJLaFsujS6q1EiXvZYmHXr8'
+    );
+    expect(rewardsPlan[0]).toEqual({
+      toolName: 'xahau_rewards_status',
+      args: { address: 'rEvernodee8dJLaFsujS6q1EiXvZYmHXr8' },
+    });
+
+    const ns = 'A'.repeat(64);
+    const hookStatePlan = parseNaturalLanguageAgentIntent(
+      `decode hook state rEvernodee8dJLaFsujS6q1EiXvZYmHXr8 ${ns}`
+    );
+    expect(hookStatePlan[0]).toEqual({
+      toolName: 'xahau_hook_state_decode',
+      args: { account: 'rEvernodee8dJLaFsujS6q1EiXvZYmHXr8', namespaceId: ns },
+    });
+  });
+
+  it('summarizes ClaimReward history into cumulative XAH & USD income trend', () => {
+    const summary = summarizeClaimRewardHistory(
+      [
+        { txType: 'Payment', hash: 'P1', account: 'rA', amountDisplay: '500 XAH', timestamp: 1000 },
+        { txType: 'ClaimReward', hash: 'C1', account: 'rA', amountDisplay: '+120.5 XAH', timestamp: 2000 },
+        { txType: 'ClaimReward', hash: 'C2', account: 'rA', amountDisplay: '+135.25 XAH', timestamp: 3000 },
+      ],
+      0.1
+    );
+    expect(summary.claimCount).toBe(2);
+    expect(summary.totalClaimedXah).toBeCloseTo(255.75, 4);
+    expect(summary.totalClaimedUsd).toBeCloseTo(25.58, 2);
+    expect(summary.cumulativeSeries).toHaveLength(2);
+    expect(summary.cumulativeSeries[1].cumulativeXah).toBeCloseTo(255.75, 4);
   });
 });
