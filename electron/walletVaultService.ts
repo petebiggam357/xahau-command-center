@@ -1222,6 +1222,38 @@ export function buildXrplTransactionFromIntent(intent: WalletTxIntent): {
     }
 
     case 'SetHook': {
+      const targetSlot =
+        typeof intent.slotIndex === 'number' && Number.isFinite(intent.slotIndex)
+          ? Math.max(0, Math.min(9, Math.floor(intent.slotIndex)))
+          : 0;
+      const wrapSlot = (hookObj: Record<string, unknown>) => {
+        const arr: Array<{ Hook: Record<string, unknown> }> = [];
+        for (let i = 0; i < targetSlot; i++) arr.push({ Hook: {} });
+        arr.push({ Hook: hookObj });
+        return arr;
+      };
+      const formattedGrants =
+        intent.hookGrants && intent.hookGrants.length > 0
+          ? intent.hookGrants
+              .filter((g) => g.hookHash.trim().length > 0)
+              .map((g) => {
+                const hash = g.hookHash.trim().replace(/^0x/i, '').toUpperCase();
+                if (!/^[0-9A-F]{64}$/.test(hash)) {
+                  throw new Error('Each HookGrant HookHash must be a 64-character hex string');
+                }
+                const auth = g.authorize?.trim();
+                if (auth && !/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(auth)) {
+                  throw new Error('HookGrant Authorize must be a valid classic r-address');
+                }
+                return {
+                  HookGrant: {
+                    HookHash: hash,
+                    ...(auth ? { Authorize: auth } : {}),
+                  },
+                };
+              })
+          : [];
+
       if (intent.mode === 'delete') {
         const flags = 1 | (intent.deleteNamespace ? 2 : 0); // hsfOverride (1) | optional hsfNSDelete (2)
         const hookObj: Record<string, unknown> = {
@@ -1239,10 +1271,10 @@ export function buildXrplTransactionFromIntent(intent: WalletTxIntent): {
           tx: {
             TransactionType: 'SetHook',
             Account: intent.account,
-            Hooks: [{ Hook: hookObj }],
+            Hooks: wrapSlot(hookObj),
           },
           summaryLines: [
-            { label: 'Action', value: 'Delete Installed Hook Slot 0 (`SetHook`)' },
+            { label: 'Action', value: `Delete Installed Hook Slot ${targetSlot} (\`SetHook\`)` },
             { label: 'Account', value: intent.account },
             { label: 'Flags', value: intent.deleteNamespace ? 'hsfOverride + hsfNSDelete' : 'hsfOverride (1)' },
           ],
@@ -1292,18 +1324,19 @@ export function buildXrplTransactionFromIntent(intent: WalletTxIntent): {
           HookNamespace: hookNamespaceHex,
           ...(flags > 0 ? { Flags: flags } : {}),
           ...(formattedParams.length > 0 ? { HookParameters: formattedParams } : {}),
+          ...(formattedGrants.length > 0 ? { HookGrants: formattedGrants } : {}),
         };
         return {
           tx: {
             TransactionType: 'SetHook',
             Account: intent.account,
-            Hooks: [{ Hook: hookEntry }],
+            Hooks: wrapSlot(hookEntry),
           },
           summaryLines: [
-            { label: 'Action', value: 'Reference-Install Existing Hook (`SetHook` via HookHash)' },
+            { label: 'Action', value: `Reference-Install Hook in Slot ${targetSlot} (\`SetHook\` via HookHash)` },
             { label: 'HookHash', value: `${refHash.slice(0, 16)}…` },
             { label: 'Namespace', value: `${hookNamespaceHex.slice(0, 16)}…` },
-            { label: 'Parameters', value: `${formattedParams.length} HookParameter(s)` },
+            { label: 'Parameters / Grants', value: `${formattedParams.length} param(s) • ${formattedGrants.length} grant(s)` },
             { label: 'Override Flag', value: flags & 1 ? 'hsfOverride ON' : 'Create Only' },
           ],
         };
@@ -1321,6 +1354,7 @@ export function buildXrplTransactionFromIntent(intent: WalletTxIntent): {
         HookApiVersion: 0,
         ...(flags > 0 ? { Flags: flags } : {}),
         ...(formattedParams.length > 0 ? { HookParameters: formattedParams } : {}),
+        ...(formattedGrants.length > 0 ? { HookGrants: formattedGrants } : {}),
       };
 
       const hookHashPreview = crypto
@@ -1334,13 +1368,14 @@ export function buildXrplTransactionFromIntent(intent: WalletTxIntent): {
         tx: {
           TransactionType: 'SetHook',
           Account: intent.account,
-          Hooks: [{ Hook: hookEntry }],
+          Hooks: wrapSlot(hookEntry),
         },
         summaryLines: [
-          { label: 'Action', value: 'Deploy / Update Layer-1 Hook (`SetHook`)' },
+          { label: 'Action', value: `Deploy / Update Hook in Slot ${targetSlot} (\`SetHook\`)` },
           { label: 'WASM Size', value: `${(wasmHex.length / 2).toLocaleString()} bytes` },
           { label: 'HookHash (SHA-512Half)', value: `${hookHashPreview.slice(0, 16)}…` },
           { label: 'Namespace', value: `${hookNamespaceHex.slice(0, 16)}…` },
+          { label: 'Grants', value: `${formattedGrants.length} HookGrant(s)` },
           { label: 'Override Flag', value: flags & 1 ? 'hsfOverride ON' : 'Create Only' },
         ],
       };

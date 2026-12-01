@@ -11,6 +11,7 @@ import {
   Droplets,
   Eye,
   FileText,
+  Flame,
   KeyRound,
   Lock,
   Plus,
@@ -49,6 +50,7 @@ import {
   buildEscrowVestingSchedule,
 } from '../shared/v023Utils';
 import { computeBalanceRewardStatus } from '../shared/xahauUtils';
+import { auditXahauReserves } from '../shared/v004Utils';
 import {
   validatePaymentChannelCreate,
   validateRegularKeyRotation,
@@ -58,7 +60,7 @@ import { useCommandStore } from '../store/useCommandStore';
 import { AddressBookPanel } from './AddressBookPanel';
 import { HardwareWalletModal } from './HardwareWalletModal';
 
-type WalletSubTab = 'portfolio' | 'send-trust' | 'contacts' | 'dex-amm' | 'escrow-nft' | 'multisig';
+type WalletSubTab = 'portfolio' | 'send-trust' | 'contacts' | 'dex-amm' | 'escrow-nft' | 'sweep' | 'multisig';
 
 const TRUSTLINE_PRESETS = [
   { label: 'RLUSD (Ripple USD)', currency: 'RLUSD', issuer: 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De' },
@@ -1486,6 +1488,7 @@ export const WalletDeck: React.FC = () => {
                   { id: 'contacts', label: `Address Book (${contacts.length})`, icon: BookUser },
                   { id: 'dex-amm', label: 'Pro DEX, PathSwap & Hooks', icon: ArrowLeftRight },
                   { id: 'escrow-nft', label: 'Escrows, Checks & NFTs', icon: Sparkles },
+                  { id: 'sweep', label: 'Reserve Sweeper', icon: Flame },
                   { id: 'multisig', label: 'Multi-Sig & Air-Gapped', icon: Users },
                 ].map((t) => {
                   const Icon = t.icon;
@@ -2615,6 +2618,105 @@ export const WalletDeck: React.FC = () => {
                   </div>
                 </div>
               )}
+
+              {/* SUB-TAB: XAHAU RESERVE & DUST SWEEPER (v0.0.4-alpha) */}
+              {subTab === 'sweep' && (() => {
+                const audit = walletPortfolio ? auditXahauReserves(walletPortfolio, 0.2) : null;
+                return (
+                  <div className="hud-panel rounded-xl p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-300 flex items-center gap-2">
+                          <Flame className="w-4 h-4" />
+                          Xahau Owner Reserve &amp; Dust Sweeper (0.2 XAH / Object)
+                        </div>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Reclaim trapped 0.2 XAH owner reserves from zero-balance trustlines, dust tokens, stale DEX offers, matured escrows, and burnable XLS-35 URITokens. Every step opens the Human-in-the-Loop Signing Modal.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void refreshWalletPortfolio()}
+                        className="px-3 py-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 text-xs font-mono flex items-center gap-1.5"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Re-Scan Account
+                      </button>
+                    </div>
+
+                    {audit ? (
+                      <>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          <div className="rounded-lg border border-slate-800 bg-panel/70 p-3">
+                            <div className="text-[10px] font-mono uppercase text-slate-400">Total Locked Reserve</div>
+                            <div className="text-lg font-mono font-bold text-slate-100 mt-0.5">
+                              {audit.totalLockedReserveXah.toFixed(2)} XAH
+                            </div>
+                            <div className="text-[11px] text-slate-500">{audit.ownerCount} owned ledger objects</div>
+                          </div>
+                          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3">
+                            <div className="text-[10px] font-mono uppercase text-emerald-300">Reclaimable Reserve</div>
+                            <div className="text-lg font-mono font-bold text-emerald-200 mt-0.5">
+                              +{audit.reclaimableReserveXah.toFixed(2)} XAH
+                            </div>
+                            <div className="text-[11px] text-emerald-300/80">
+                              {audit.reclaimableCount} direct • {audit.dustCount} dust return(s)
+                            </div>
+                          </div>
+                          <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3">
+                            <div className="text-[10px] font-mono uppercase text-cyan-300">Safety Policy</div>
+                            <div className="text-sm font-mono font-semibold text-cyan-200 mt-1">
+                              Zero Custody • 1-by-1 Review
+                            </div>
+                            <div className="text-[11px] text-cyan-300/80">Frozen lines &amp; active locks are protected</div>
+                          </div>
+                        </div>
+
+                        {audit.actions.length === 0 ? (
+                          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs font-mono text-emerald-200">
+                            Account is spotless — no empty trustlines, stale DEX offers, expired escrows, or burnable URITokens found.
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            {audit.actions.map((act) => (
+                              <div
+                                key={act.id}
+                                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-void/70 px-3.5 py-2.5"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-[10px] font-mono text-amber-300 uppercase">
+                                      {act.category}
+                                    </span>
+                                    <span className="text-xs font-mono font-semibold text-white">{act.label}</span>
+                                  </div>
+                                  <div className="text-[11px] text-slate-400 mt-0.5">{act.detail}</div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="text-xs font-mono text-emerald-300">
+                                    +{act.reclaimableXah.toFixed(2)} XAH
+                                  </span>
+                                  {act.intent && activeAccount && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void openTxConfirmModal(activeAccount.id, act.intent!)}
+                                      className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-mono"
+                                    >
+                                      Preview &amp; Sign
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="text-xs text-slate-400 font-mono">Select and sync a wallet to audit owner reserves.</div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* SUB-TAB 5: MULTI-SIG, KEY ROTATION & AIR-GAPPED COORDINATOR */}
               {subTab === 'multisig' && (

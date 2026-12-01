@@ -11,7 +11,7 @@ type FeedFilter = 'all' | 'whales' | TxCategory;
 const FILTER_OPTIONS: Array<{ id: FeedFilter; label: string }> = [
   { id: 'all', label: 'All Flow' },
   { id: 'whales', label: 'Whale Radar' },
-  { id: 'payment', label: 'XRP' },
+  { id: 'payment', label: 'XAH' },
   { id: 'token', label: 'Tokens' },
   { id: 'dex', label: 'DEX' },
   { id: 'amm', label: 'AMM' },

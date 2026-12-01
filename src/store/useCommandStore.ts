@@ -1583,6 +1583,12 @@ export const useCommandStore = create<CommandState>((set, get) => ({
           limit: action.amount || '1000000',
           allowRippling: false,
         });
+      } else if (action.kind === 'ClaimReward') {
+        void st.openTxConfirmModal(acct.id, {
+          kind: 'ClaimReward',
+          account: acct.address,
+          issuer: action.issuer || 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh',
+        });
       }
     }
   },

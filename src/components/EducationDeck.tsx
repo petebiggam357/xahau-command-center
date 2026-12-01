@@ -166,7 +166,7 @@ export const EducationDeck: React.FC = () => {
             { id: 'lessons', label: `Deep Lessons (${EDUCATION_LESSONS.length})`, icon: BookOpen },
             { id: 'animations', label: 'Interactive Animations (6)', icon: PlayCircle },
             { id: 'reserve-lab', label: 'Interactive Reserve & Fee Lab', icon: Calculator },
-            { id: 'glossary', label: `XRPL Glossary (${XRPL_GLOSSARY.length})`, icon: Library },
+            { id: 'glossary', label: `Xahau Glossary (${XRPL_GLOSSARY.length})`, icon: Library },
             { id: 'links', label: `Official Links & Docs (${OFFICIAL_XRPL_LINKS.length})`, icon: Compass },
           ].map((tab) => {
             const Icon = tab.icon;

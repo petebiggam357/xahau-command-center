@@ -4,6 +4,7 @@ import { decodeXrplMemos, resolveAddressLabel } from '../shared/betaUtils';
 import { buildAccountFlowGraph } from '../shared/v024Utils';
 import { buildExternalExplorerUrls } from '../shared/v027Utils';
 import { decodeHookExecutions, decodeObjectRemarks } from '../shared/xahauUtils';
+import { decodeBurn2MintImport } from '../shared/v004Utils';
 import { formatCompactNumber, shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 
@@ -37,6 +38,15 @@ export const InspectorDrawer: React.FC = () => {
     () => (inspectorResult && inspectorResult.kind !== 'error' ? decodeObjectRemarks(inspectorResult.raw) : []),
     [inspectorResult]
   );
+
+  const importProof = useMemo(() => {
+    if (inspectorResult?.kind !== 'transaction' || !inspectorResult.raw || typeof inspectorResult.raw !== 'object') {
+      return null;
+    }
+    const rawObj = inspectorResult.raw as Record<string, unknown>;
+    if (rawObj.TransactionType !== 'Import') return null;
+    return decodeBurn2MintImport(rawObj);
+  }, [inspectorResult]);
 
   const resolvedLabel = useMemo(
     () =>
@@ -210,6 +220,26 @@ export const InspectorDrawer: React.FC = () => {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {importProof && (
+              <div className="rounded-xl bg-amber-500/10 border border-amber-400/40 p-3 space-y-1.5 font-mono text-[11px]">
+                <div className="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">
+                  Xahau Burn2Mint (`Import` / tt=97) Proof
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-slate-200">
+                  <div>Blob Size: <span className="text-white">{importProof.blobByteLength.toLocaleString()} bytes</span></div>
+                  {importProof.importVlSequence !== null && (
+                    <div>VL Seq: <span className="text-amber-300">{importProof.importVlSequence}</span></div>
+                  )}
+                  {importProof.mintedXahDisplay && (
+                    <div>Amount: <span className="text-emerald-300">{importProof.mintedXahDisplay}</span></div>
+                  )}
+                </div>
+                {importProof.blobPreviewHex && (
+                  <div className="text-[10px] text-slate-400 break-all">{importProof.blobPreviewHex}</div>
+                )}
               </div>
             )}
 

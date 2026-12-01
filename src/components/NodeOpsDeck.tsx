@@ -97,7 +97,7 @@ export const NodeOpsDeck: React.FC = () => {
   const [adminOutput, setAdminOutput] = useState<{ ok: boolean; text: string } | null>(null);
   const [executingAdmin, setExecutingAdmin] = useState(false);
 
-  const sshSnippet = 'ssh -N -L 5005:127.0.0.1:5005 -L 6006:127.0.0.1:6006 user@your-xrpl-node';
+  const sshSnippet = 'ssh -N -L 5005:127.0.0.1:5005 -L 6006:127.0.0.1:6006 user@your-xahau-node';
 
   const refreshDocker = async () => {
     const st = await getXrplBridge().dockerGetStatus();
@@ -293,7 +293,7 @@ export const NodeOpsDeck: React.FC = () => {
                 Self-Hosted xahaud Node Operations &amp; Docker Launcher
               </h2>
               <p className="text-[11px] text-slate-400">
-                1-click local Docker `xrpld` orchestration, `xahaud.cfg` diff studio, admin telemetry &amp; log tailing
+                1-click local Docker `xahaud` orchestration, `xahaud.cfg` diff studio, admin telemetry &amp; log tailing
               </p>
             </div>
           </div>
@@ -616,7 +616,7 @@ export const NodeOpsDeck: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-cyan-300">
-                  Cross-Platform Docker `xrpld` Node Orchestrator
+                  Cross-Platform Docker `xahaud` Node Orchestrator
                 </h3>
                 <p className="text-[11px] text-slate-400">
                   Provisions `ghcr.io/xahau/xahaud:latest` with Admin RPC (`127.0.0.1:5005`) and WS (`127.0.0.1:6006`) bound strictly to loopback.

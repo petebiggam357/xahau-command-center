@@ -16,10 +16,10 @@ interface RiverPacket {
 
 const LANE_LABELS = [
   { label: 'XAH Payments', color: '#22d3ee' },
-  { label: 'Tokens / MPT', color: '#34d399' },
+  { label: 'IOU / Remit', color: '#34d399' },
   { label: 'DEX Orders', color: '#fbbf24' },
-  { label: 'AMM Swaps', color: '#a78bfa' },
-  { label: 'NFTokens', color: '#f472b6' },
+  { label: 'Hooks / Cron', color: '#a78bfa' },
+  { label: 'URITokens', color: '#f472b6' },
   { label: 'Trust / Sys', color: '#60a5fa' },
 ];
 

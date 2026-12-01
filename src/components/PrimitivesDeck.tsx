@@ -16,10 +16,11 @@ import {
 import { getXrplBridge } from '../services/xrplBridge';
 import { generateXrpLedgerToml, validateXrpLedgerToml } from '../shared/studioUtils';
 import type { AssetSpec } from '../shared/types';
+import { decodeBurn2MintImport } from '../shared/v004Utils';
 import { shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 
-type PrimTab = 'remit' | 'remarks' | 'clawback' | 'toml';
+type PrimTab = 'remit' | 'remarks' | 'import' | 'clawback' | 'toml';
 
 export const PrimitivesDeck: React.FC = () => {
   const vaultStatus = useCommandStore((s) => s.vaultStatus);
@@ -43,6 +44,16 @@ export const PrimitivesDeck: React.FC = () => {
 
   // XLS-56 SetRemarks State
   const [remarkObjectId, setRemarkObjectId] = useState('');
+  // Burn2Mint Import (tt=97) Proof Decoder State (v0.0.4-alpha)
+  const [importBlobInput, setImportBlobInput] = useState('');
+  const [importTxHash, setImportTxHash] = useState('');
+  const [importTxLoading, setImportTxLoading] = useState(false);
+  const [importTxRaw, setImportTxRaw] = useState<Record<string, unknown> | null>(null);
+  const [importTxError, setImportTxError] = useState<string | null>(null);
+  const importReport = useMemo(
+    () => (importTxRaw ? decodeBurn2MintImport(importTxRaw) : importBlobInput.trim() ? decodeBurn2MintImport(importBlobInput) : null),
+    [importTxRaw, importBlobInput]
+  );
   const [remarkLoadingId, setRemarkLoadingId] = useState(false);
   const [remarkError, setRemarkError] = useState<string | null>(null);
   const [remarkRows, setRemarkRows] = useState<
@@ -133,6 +144,7 @@ export const PrimitivesDeck: React.FC = () => {
           {([
             { id: 'remit', label: 'Remit Push (XLS-55)', icon: Send },
             { id: 'remarks', label: 'SetRemarks (XLS-56)', icon: Tag },
+            { id: 'import', label: 'Burn2Mint (Import)', icon: Layers },
             { id: 'clawback', label: 'Issuer Flags & Clawback', icon: ShieldAlert },
             { id: 'toml', label: 'xahau.toml & Domain', icon: FileCode2 },
           ] as const).map((t) => {
@@ -683,6 +695,121 @@ export const PrimitivesDeck: React.FC = () => {
                 or compliance statuses visible automatically in the Deep Inspector Drawer.
               </li>
             </ul>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'import' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div className="xl:col-span-7 hud-panel rounded-2xl p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+              <Layers className="w-4 h-4 text-amber-400" />
+              Xahau Burn2Mint (`Import` / `tt = 97`) Proof &amp; Blob Inspector
+            </h3>
+            <p className="text-xs text-slate-400">
+              Fetch any on-ledger Xahau <code className="text-amber-300">Import</code> transaction hash or paste a raw hex <code className="text-cyan-300">Blob</code> / XPOP proof to verify cross-chain Burn2Mint payload size, VL sequence, and decoded metadata.
+            </p>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={importTxHash}
+                onChange={(e) => setImportTxHash(e.target.value)}
+                placeholder="Paste 64-char Xahau Import transaction hash…"
+                className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white"
+              />
+              <button
+                type="button"
+                disabled={importTxLoading || importTxHash.trim().length < 64}
+                onClick={async () => {
+                  setImportTxLoading(true);
+                  setImportTxError(null);
+                  try {
+                    const res = (await getXrplBridge().rpcRequest('tx', {
+                      transaction: importTxHash.trim().toUpperCase(),
+                    })) as { result?: Record<string, unknown> };
+                    if (!res?.result) throw new Error('Transaction not found on connected Xahau node');
+                    setImportTxRaw(res.result);
+                  } catch (err) {
+                    setImportTxError(err instanceof Error ? err.message : 'Failed to fetch Import tx');
+                    setImportTxRaw(null);
+                  } finally {
+                    setImportTxLoading(false);
+                  }
+                }}
+                className="px-3.5 py-2 rounded-lg bg-amber-500/20 border border-amber-400/50 text-xs font-mono text-amber-200 hover:bg-amber-500/30 disabled:opacity-50"
+              >
+                {importTxLoading ? 'Fetching…' : 'Fetch Import Tx'}
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                Or Paste Raw `Blob` Hex Proof
+              </label>
+              <textarea
+                rows={4}
+                value={importBlobInput}
+                onChange={(e) => {
+                  setImportTxRaw(null);
+                  setImportBlobInput(e.target.value);
+                }}
+                placeholder="Hex-encoded Burn2Mint XPOP Blob payload…"
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white"
+              />
+            </div>
+
+            {importTxError && (
+              <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs font-mono text-rose-200">
+                {importTxError}
+              </div>
+            )}
+          </div>
+
+          <div className="xl:col-span-5 hud-panel rounded-2xl p-5 space-y-3">
+            <h4 className="font-mono text-xs uppercase tracking-wider text-cyan-300">
+              Decoded Burn2Mint Proof Summary
+            </h4>
+            {importReport ? (
+              <div className="space-y-2.5 text-xs font-mono">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-2.5">
+                    <div className="text-[10px] text-slate-500 uppercase">Import Tx</div>
+                    <div className="text-emerald-300 font-bold mt-0.5">{importReport.isImportTx ? 'VALIDATED' : 'RAW BLOB'}</div>
+                  </div>
+                  <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-2.5">
+                    <div className="text-[10px] text-slate-500 uppercase">Blob Size</div>
+                    <div className="text-white font-bold mt-0.5">{importReport.blobByteLength.toLocaleString()} bytes</div>
+                  </div>
+                </div>
+                {importReport.account && (
+                  <div className="text-slate-300">Account: <span className="text-cyan-300">{importReport.account}</span></div>
+                )}
+                {importReport.importVlSequence !== null && (
+                  <div className="text-slate-300">ImportVLSequence: <span className="text-amber-300">{importReport.importVlSequence}</span></div>
+                )}
+                {importReport.mintedXahDisplay && (
+                  <div className="text-slate-300">Minted / Burn Fee: <span className="text-emerald-300">{importReport.mintedXahDisplay}</span></div>
+                )}
+                {importReport.hasEmbeddedJson && (
+                  <div className="text-slate-300">
+                    XPOP JSON Keys: <span className="text-cyan-200">{importReport.embeddedKeys.join(', ')}</span>
+                  </div>
+                )}
+                {importReport.blobPreviewHex && (
+                  <div className="rounded-lg bg-slate-950 border border-slate-800 p-2 text-[11px] text-slate-400 break-all">
+                    {importReport.blobPreviewHex}
+                  </div>
+                )}
+                {importReport.warnings.map((w, i) => (
+                  <div key={i} className="text-amber-300 text-[11px]">⚠ {w}</div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-xs font-mono text-slate-500">
+                Fetch an `Import` tx hash or paste a hex `Blob` payload to inspect Burn2Mint proof fields.
+              </div>
+            )}
           </div>
         </div>
       )}

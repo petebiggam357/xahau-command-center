@@ -114,7 +114,7 @@ export type McpRendererAction =
   | { type: 'add-watchlist'; label: string; targetType: 'account' | 'token'; target: string }
   | {
       type: 'draft-tx';
-      kind: 'Payment' | 'TrustSet';
+      kind: 'Payment' | 'TrustSet' | 'ClaimReward';
       destination?: string;
       amount?: string;
       currency?: string;
@@ -365,6 +365,58 @@ export const MCP_TOOLS_CATALOG: McpToolSpec[] = [
         memoText: { type: 'string', description: 'Optional plain-text memo.' },
       },
       required: ['kind'],
+    },
+  },
+  {
+    name: 'xahau_rewards_status',
+    tier: 'read',
+    description:
+      'Computes Xahau ~4% APY 30-day Balance Rewards countdown, progress percentage, and estimated claimable XAH for any r-address.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        address: { type: 'string', description: 'Classic Xahau r-address to inspect Balance Rewards for.' },
+      },
+      required: ['address'],
+    },
+  },
+  {
+    name: 'xahau_hook_state_decode',
+    tier: 'read',
+    description:
+      'Queries Xahau account_namespace for a Hook namespace and returns smart-decoded HookState rows (UTF-8, r-address, XFL 64-bit float, uint64).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        account: { type: 'string', description: 'Classic Xahau r-address owning the HookState namespace.' },
+        namespaceId: { type: 'string', description: '64-character hex HookNamespace ID.' },
+      },
+      required: ['account', 'namespaceId'],
+    },
+  },
+  {
+    name: 'xahau_reserve_audit',
+    tier: 'read',
+    description:
+      'Audits locked 0.2 XAH owner reserves on an account and identifies reclaimable empty trustlines, dust balances, stale DEX offers, and burnable URITokens.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        address: { type: 'string', description: 'Classic Xahau r-address to audit owner reserves for.' },
+      },
+      required: ['address'],
+    },
+  },
+  {
+    name: 'xahau_draft_claim_reward',
+    tier: 'draft',
+    description:
+      'Drafts a native Xahau ClaimReward transaction and opens the Human-in-the-Loop Signing Modal for explicit user approval. NEVER signs autonomously.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        issuer: { type: 'string', description: 'Optional Reward Issuer (defaults to Xahau Genesis rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh).' },
+      },
     },
   },
 ];

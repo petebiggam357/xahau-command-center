@@ -32,10 +32,15 @@ import {
   type BalanceRewardStatus,
   type DecodedHookStateEntry,
 } from '../shared/xahauUtils';
+import {
+  decodeEvernodeHostState,
+  EVERNODE_REGISTRY_ADDRESS,
+  type EvernodeHostInspection,
+} from '../shared/v004Utils';
 import { dropsToXrpNumber, shortenAddress } from '../shared/xrplCodec';
 import { useCommandStore } from '../store/useCommandStore';
 
-type StudioTab = 'rewards' | 'hooks' | 'cron' | 'governance';
+type StudioTab = 'rewards' | 'hooks' | 'cron' | 'evernode' | 'governance';
 
 const REWARD_RATE_APY = 0.04; // Xahau target ~4% APY native Balance Rewards
 
@@ -174,9 +179,53 @@ export const VaultLendingDeck: React.FC = () => {
   const [simMonths, setSimMonths] = useState('12');
   const [simCompound, setSimCompound] = useState(true);
 
-  // SetHook Deploy / Reference-Install / Delete Builder State
+  // SetHook Deploy / Reference-Install / Delete Builder State (v0.0.4-alpha: Slots 0-9 & HookGrants)
   const [setHookMode, setSetHookMode] = useState<'reference' | 'install'>('reference');
+  const [hookSlotIndex, setHookSlotIndex] = useState<number>(0);
+  const [hookGrants, setHookGrants] = useState<Array<{ hookHash: string; authorize: string }>>([]);
   const [refHookHash, setRefHookHash] = useState('');
+
+  // Evernode (EVR) Host & HookState Inspector State (v0.0.4-alpha)
+  const [evrHostAddr, setEvrHostAddr] = useState(EVERNODE_REGISTRY_ADDRESS);
+  const [evrHostNs, setEvrHostNs] = useState('');
+  const [evrHostLoading, setEvrHostLoading] = useState(false);
+  const [evrHostReport, setEvrHostReport] = useState<EvernodeHostInspection | null>(null);
+  const [evrHostError, setEvrHostError] = useState<string | null>(null);
+
+  const inspectEvernodeHost = async () => {
+    const addr = evrHostAddr.trim();
+    if (!addr) return;
+    setEvrHostLoading(true);
+    setEvrHostError(null);
+    try {
+      const bridge = getXrplBridge();
+      const [infoRes, linesRes, objsRes, nsRes] = await Promise.all([
+        bridge.rpcRequest('account_info', { account: addr, ledger_index: 'validated' }) as Promise<{ result?: Record<string, unknown> }>,
+        bridge.rpcRequest('account_lines', { account: addr, ledger_index: 'validated', limit: 200 }) as Promise<{ result?: Record<string, unknown> }>,
+        bridge.rpcRequest('account_objects', { account: addr, ledger_index: 'validated', limit: 200 }) as Promise<{ result?: Record<string, unknown> }>,
+        evrHostNs.trim().length === 64
+          ? (bridge.rpcRequest('account_namespace', {
+              account: addr,
+              namespace_id: evrHostNs.trim().toUpperCase(),
+              limit: 40,
+            }) as Promise<{ result?: { namespace_entries?: Array<{ HookStateKey?: string; HookStateData?: string }> } }>)
+          : Promise.resolve({ result: { namespace_entries: [] } }),
+      ]);
+      setEvrHostReport(
+        decodeEvernodeHostState({
+          hostAddress: addr,
+          accountInfoResult: infoRes?.result,
+          accountLinesResult: linesRes?.result,
+          accountObjectsResult: objsRes?.result,
+          namespaceEntries: nsRes?.result?.namespace_entries ?? [],
+        })
+      );
+    } catch (err) {
+      setEvrHostError(err instanceof Error ? err.message : 'Failed to inspect Evernode host');
+    } finally {
+      setEvrHostLoading(false);
+    }
+  };
   const [wasmHex, setWasmHex] = useState('');
   const [wasmFileName, setWasmFileName] = useState<string | null>(null);
   const [hookOnSelected, setHookOnSelected] = useState<string[]>(['Payment', 'Invoke']);
@@ -378,6 +427,7 @@ export const VaultLendingDeck: React.FC = () => {
             { id: 'rewards', label: 'Balance Rewards (4% APY)', icon: Award },
             { id: 'hooks', label: 'SetHook, Recipes & State', icon: Code2 },
             { id: 'cron', label: 'CronSet (XLS-75)', icon: Timer },
+            { id: 'evernode', label: 'Evernode (EVR) Host', icon: Cpu },
             { id: 'governance', label: 'Governance & UNL', icon: Landmark },
           ] as const).map((item) => {
             const Icon = item.icon;
@@ -1041,6 +1091,90 @@ export const VaultLendingDeck: React.FC = () => {
               </div>
             </div>
 
+            {/* v0.0.4-alpha: Multi-Slot Hook Chain Selector (Slots 0–9) + HookGrants Builder */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-amber-300">
+                  Target Hook Chain Slot (0–9)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => (
+                    <button
+                      key={slot}
+                      type="button"
+                      onClick={() => setHookSlotIndex(slot)}
+                      className={`w-7 h-7 rounded-lg font-mono text-xs border transition-colors ${
+                        hookSlotIndex === slot
+                          ? 'bg-amber-500/25 border-amber-400 text-amber-100 font-bold'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {slot}
+                    </button>
+                  ))}
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  Preceding slots are automatically padded with no-op placeholders so existing Hooks remain untouched.
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-300">
+                    Cross-Hook Grants (`HookGrants`)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHookGrants((g) => [...g, { hookHash: '', authorize: '' }])}
+                    className="text-[10px] font-mono text-cyan-300 hover:text-cyan-200 flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" /> Add Grant
+                  </button>
+                </div>
+                {hookGrants.length === 0 ? (
+                  <div className="text-[11px] text-slate-500 font-mono">
+                    No cross-account HookGrants attached (optional).
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {hookGrants.map((g, idx) => (
+                      <div key={idx} className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={g.hookHash}
+                          onChange={(e) =>
+                            setHookGrants((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, hookHash: e.target.value } : item))
+                            )
+                          }
+                          placeholder="64-hex HookHash"
+                          className="flex-1 rounded bg-slate-900 border border-slate-700 px-2 py-1 text-[11px] font-mono text-white"
+                        />
+                        <input
+                          type="text"
+                          value={g.authorize}
+                          onChange={(e) =>
+                            setHookGrants((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, authorize: e.target.value } : item))
+                            )
+                          }
+                          placeholder="Optional r-address"
+                          className="w-36 rounded bg-slate-900 border border-slate-700 px-2 py-1 text-[11px] font-mono text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setHookGrants((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-1 text-slate-400 hover:text-rose-300"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
                 type="button"
@@ -1057,6 +1191,7 @@ export const VaultLendingDeck: React.FC = () => {
                     kind: 'SetHook',
                     account: activeAccount.address,
                     mode: setHookMode,
+                    slotIndex: hookSlotIndex,
                     hookHashHex: setHookMode === 'reference' ? refHookHash.trim() : undefined,
                     createCodeHex: setHookMode === 'install' ? wasmHex.trim() : undefined,
                     hookOnHex: computedHookOnHex,
@@ -1064,14 +1199,20 @@ export const VaultLendingDeck: React.FC = () => {
                     override: hookOverride,
                     deleteNamespace: hookDeleteNs,
                     hookParameters: deployHookParams.filter((p) => p.name.trim().length > 0),
+                    hookGrants: hookGrants
+                      .filter((g) => g.hookHash.trim().length > 0)
+                      .map((g) => ({
+                        hookHash: g.hookHash.trim(),
+                        ...(g.authorize.trim() ? { authorize: g.authorize.trim() } : {}),
+                      })),
                   })
                 }
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/60 text-xs font-semibold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
               >
                 {setHookMode === 'reference' ? <Hash className="w-3.5 h-3.5" /> : <Upload className="w-3.5 h-3.5" />}
                 {setHookMode === 'reference'
-                  ? 'Reference-Install Hook via HookHash (`SetHook`)'
-                  : 'Deploy / Update WASM Hook (`SetHook`)'}
+                  ? `Reference-Install in Slot ${hookSlotIndex} (\`SetHook\`)`
+                  : `Deploy WASM to Slot ${hookSlotIndex} (\`SetHook\`)`}
               </button>
 
               <button
@@ -1083,6 +1224,7 @@ export const VaultLendingDeck: React.FC = () => {
                     kind: 'SetHook',
                     account: activeAccount.address,
                     mode: 'delete',
+                    slotIndex: hookSlotIndex,
                     hookNamespaceHex: hookDeleteNs ? hookNamespace.trim() : undefined,
                     deleteNamespace: hookDeleteNs,
                   })
@@ -1090,7 +1232,7 @@ export const VaultLendingDeck: React.FC = () => {
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs font-mono text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Delete Hook Slot 0
+                Delete Hook Slot {hookSlotIndex}
               </button>
             </div>
           </div>
@@ -1459,6 +1601,130 @@ export const VaultLendingDeck: React.FC = () => {
       )}
 
       {/* TAB 4: STRUCTURED GOVERNANCE & UNL REPORT */}
+      {subTab === 'evernode' && (
+        <div className="hud-panel rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-emerald-400" />
+                Evernode (`EVR`) Host &amp; HookState Telemetry Inspector
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Query any Evernode host or registry address directly on Xahau Mainnet (`21337`) via native RPC — zero third-party indexers required.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={evrHostLoading}
+              onClick={() => void inspectEvernodeHost()}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-xs font-mono text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
+            >
+              <Search className="w-3.5 h-3.5" />
+              {evrHostLoading ? 'Querying Xahau…' : 'Inspect Evernode Host'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                Evernode Host or Registry r-Address
+              </label>
+              <input
+                type="text"
+                value={evrHostAddr}
+                onChange={(e) => setEvrHostAddr(e.target.value)}
+                placeholder="rEvernodeHost..."
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                Optional HookNamespace (64-hex to decode Host HookState)
+              </label>
+              <input
+                type="text"
+                value={evrHostNs}
+                onChange={(e) => setEvrHostNs(e.target.value)}
+                placeholder="Optional 64-char hex HookNamespace"
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-white"
+              />
+            </div>
+          </div>
+
+          {evrHostError && (
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs font-mono text-rose-200">
+              {evrHostError}
+            </div>
+          )}
+
+          {evrHostReport && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+                  <div className="text-[10px] font-mono uppercase text-slate-500">Host Status</div>
+                  <div className="text-sm font-mono font-bold text-emerald-300 mt-1 uppercase">
+                    {evrHostReport.status}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+                  <div className="text-[10px] font-mono uppercase text-slate-500">XAH Balance</div>
+                  <div className="text-sm font-mono font-bold text-white mt-1">
+                    {evrHostReport.xahBalance.toLocaleString()} XAH
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+                  <div className="text-[10px] font-mono uppercase text-slate-500">EVR Balance</div>
+                  <div className="text-sm font-mono font-bold text-amber-300 mt-1">
+                    {evrHostReport.evrBalance.toLocaleString()} EVR
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+                  <div className="text-[10px] font-mono uppercase text-slate-500">Installed Hooks</div>
+                  <div className="text-sm font-mono font-bold text-cyan-300 mt-1">
+                    {evrHostReport.hookCount}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+                  <div className="text-[10px] font-mono uppercase text-slate-500">EVR Lease URITokens</div>
+                  <div className="text-sm font-mono font-bold text-violet-300 mt-1">
+                    {evrHostReport.evernodeLeaseTokens} / {evrHostReport.uriTokenCount}
+                  </div>
+                </div>
+              </div>
+
+              {evrHostReport.domain && (
+                <div className="text-xs font-mono text-cyan-300">
+                  Verified Account Domain: <span className="text-white">{evrHostReport.domain}</span>
+                </div>
+              )}
+
+              {evrHostReport.decodedStateEntries.length > 0 && (
+                <div className="rounded-xl border border-slate-800 overflow-hidden">
+                  <table className="w-full text-left font-mono text-[11px]">
+                    <thead className="bg-slate-950 text-slate-400">
+                      <tr>
+                        <th className="px-3 py-2">HookState Key</th>
+                        <th className="px-3 py-2">Type</th>
+                        <th className="px-3 py-2">Decoded Value</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/80">
+                      {evrHostReport.decodedStateEntries.map((row, i) => (
+                        <tr key={i} className="bg-panel/40">
+                          <td className="px-3 py-1.5 text-slate-300">{row.keyShort}</td>
+                          <td className="px-3 py-1.5 text-amber-300">{row.decodedType}</td>
+                          <td className="px-3 py-1.5 text-emerald-200">{row.valueDisplay}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {subTab === 'governance' && (
         <div className="hud-panel rounded-2xl p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

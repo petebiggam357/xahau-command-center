@@ -29,6 +29,8 @@ import type {
   VaultStatus,
 } from '../src/shared/types';
 import { encodeCurrencyCode } from '../src/shared/xrplCodec';
+import { computeBalanceRewardStatus, decodeHookStateEntries } from '../src/shared/xahauUtils';
+import { auditXahauReserves } from '../src/shared/v004Utils';
 import type { DirectoryService } from './directoryService';
 import type { DockerNodeService } from './dockerNodeService';
 import type { NodeOpsService } from './nodeOpsService';
@@ -1041,6 +1043,92 @@ export class McpAgentService {
             issuer,
           },
           summary: `Opened Human-in-the-Loop Signing Modal for ${kind} (${amount || '1000000'} ${currency})`,
+        };
+      }
+
+      case 'xahau_rewards_status': {
+        const address = String(args.address ?? '').trim();
+        if (!isValidClassicAddress(address)) {
+          throw new Error('Valid classic Xahau r-address is required.');
+        }
+        const portfolio = await this.deps.walletVault.fetchPortfolio(
+          this.deps.streamManager as XrplStreamManager,
+          address
+        );
+        const rewards = computeBalanceRewardStatus({
+          balanceXah: portfolio.totalXrp,
+          rewardLgrFirst: portfolio.rewardLgrFirst,
+          rewardTime: portfolio.rewardTime,
+          rewardAccumulator: portfolio.rewardAccumulator,
+        });
+        return {
+          data: {
+            address,
+            balanceXah: portfolio.totalXrp,
+            rewards,
+          },
+          summary: `${address.slice(0, 10)}… rewards: ${rewards.countdownLabel} (est. +${rewards.estimatedClaimableXah.toFixed(4)} XAH)`,
+        };
+      }
+
+      case 'xahau_hook_state_decode': {
+        const account = String(args.account ?? '').trim();
+        const namespaceId = String(args.namespaceId ?? '').trim().replace(/^0x/i, '').toUpperCase();
+        if (!isValidClassicAddress(account)) {
+          throw new Error('Valid classic Xahau r-address is required.');
+        }
+        if (!/^[0-9A-F]{64}$/.test(namespaceId)) {
+          throw new Error('namespaceId must be a 64-character hex string.');
+        }
+        const raw = await this.deps.streamManager.request('account_namespace', {
+          account,
+          namespace_id: namespaceId,
+          limit: 40,
+        });
+        const decoded = decodeHookStateEntries(raw);
+        return {
+          data: { account, namespaceId, count: decoded.length, entries: decoded },
+          summary: `Decoded ${decoded.length} HookState entries in ${namespaceId.slice(0, 12)}…`,
+        };
+      }
+
+      case 'xahau_reserve_audit': {
+        const address = String(args.address ?? '').trim();
+        if (!isValidClassicAddress(address)) {
+          throw new Error('Valid classic Xahau r-address is required.');
+        }
+        const portfolio = await this.deps.walletVault.fetchPortfolio(
+          this.deps.streamManager as XrplStreamManager,
+          address
+        );
+        const audit = auditXahauReserves(portfolio, 0.2);
+        return {
+          data: audit,
+          summary: `Reserve audit: ${audit.reclaimableCount} reclaimable object(s) (~${audit.reclaimableReserveXah.toFixed(2)} XAH)`,
+        };
+      }
+
+      case 'xahau_draft_claim_reward': {
+        if (!vaultStatus.unlocked) {
+          throw new Error('VAULT_LOCKED: Unlock your Xahau Wallet Vault before drafting ClaimReward.');
+        }
+        const issuer =
+          typeof args.issuer === 'string' && isValidClassicAddress(args.issuer.trim())
+            ? args.issuer.trim()
+            : 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh';
+        this.deps.emitRendererAction({
+          type: 'draft-tx',
+          kind: 'ClaimReward',
+          issuer,
+        });
+        return {
+          data: {
+            drafted: true,
+            requiresHumanApproval: true,
+            kind: 'ClaimReward',
+            issuer,
+          },
+          summary: 'Opened Human-in-the-Loop Signing Modal for ClaimReward',
         };
       }
 

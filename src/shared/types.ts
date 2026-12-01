@@ -816,6 +816,7 @@ export type WalletTxIntent =
       kind: 'SetHook';
       account: string;
       mode: 'install' | 'reference' | 'delete';
+      slotIndex?: number;
       createCodeHex?: string;
       hookHashHex?: string;
       hookOnHex?: string;
@@ -823,6 +824,7 @@ export type WalletTxIntent =
       override?: boolean;
       deleteNamespace?: boolean;
       hookParameters?: Array<{ name: string; value: string }>;
+      hookGrants?: Array<{ hookHash: string; authorize?: string }>;
     }
   | {
       kind: 'CronSet';

@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.0.4-alpha] — 2026-12-01
+
+### Added — Xahau Reserve & Dust Sweeper, Multi-Slot Hook Chain (`0–9`) & `HookGrants`, Evernode Host Inspector, Burn2Mint (`Import`) Proof Decoder & 18 MCP Tools
+- **Built-In Xahau Owner Reserve & Dust Sweeper (*Wallets & DeFi*):**
+  - Added a dedicated **Reserve Sweeper** sub-tab that audits every owned ledger object (`0.2 XAH` owner reserve each) on any tracked wallet—surfacing zero-balance trustlines, dust token balances (return-to-issuer flow), stale open DEX offers, matured/expired escrows, and burnable XLS-35 URITokens with 1-click Human-in-the-Loop signing.
+- **Multi-Slot Hook Chain Manager (`Slots 0–9`) & `HookGrants` Builder (*Hooks & Rewards Studio*):**
+  - Upgraded `SetHook` across `install`, `reference`, and `delete` modes to target any Hook chain slot (`0–9`, automatically padding untouched preceding slots with no-op `{ Hook: {} }` entries) and attach cross-account `HookGrants` (`HookHash` + optional `Authorize` r-address).
+- **Evernode (`EVR`) Host & HookState Telemetry Inspector (*Hooks & Rewards Studio*):**
+  - Added an **Evernode (`EVR`) Host** sub-tab that queries any Evernode host or registry r-address directly via native Xahau RPC (`account_info`, `account_lines`, `account_objects`, `account_namespace`) to display host status, `XAH`/`EVR` balances, installed Hooks, Evernode lease URITokens, verified domain, and smart-decoded HookState rows.
+- **Burn2Mint (`Import` / `tt = 97`) Proof & Blob Inspector (*Xahau Primitives* + *Inspector Drawer*):**
+  - Added a **Burn2Mint (`Import`)** tab in **Xahau Primitives** to fetch on-ledger `Import` transactions or decode raw hex XPOP `Blob` proofs (`ImportVLSequence`, byte length, embedded JSON keys, and minted amount), plus an automatic **Burn2Mint Proof Card** inside the Deep Inspector Drawer.
+- **4 New Xahau-Native MCP Tools (14 → 18 Tiered Tools):**
+  - Added `xahau_rewards_status`, `xahau_hook_state_decode`, `xahau_reserve_audit` (Tier 1 Read-Only), and `xahau_draft_claim_reward` (Tier 3 Human-in-the-Loop modal draft) to the loopback MCP server (`127.0.0.1:18491/mcp`).
+- **100% Xahau Brand Polish & Showcase Media Sync:**
+  - Updated Command Deck Particle River lanes (`IOU / Remit`, `Hooks / Cron`, `URITokens`), Live Tape filter (`XAH`), My Node Ops (`xahaud` / `user@your-xahau-node`), and Xahau Academy (`Xahau Glossary`), and refreshed all 8 GitHub screenshots, animated tour GIF, and 1080p promo video.
+
+---
+
 ## [0.0.3-alpha] — 2026-11-28
 
 ### Added — Zero-Bytecode HookHash Installer, Smart HookState Decoder, Multi-Wallet Rewards Matrix, XLS-56 SetRemarks, Live Hook Heartbeat & Xahau Codec Workbench
