@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>XAHAU Command Center — Real-Time Xahau Network Cockpit (v0.1.0-beta)</title>
+  <meta name="description" content="Open-source cross-platform Xahau Network (21337) desktop cockpit: 60fps consensus & 3D globe, Hooks / Balance Rewards / Evernode / URIToken / Remit studios, Rust Argon2id vault, Reserve Sweeper, 1-click Docker xahaud & 18-tool local MCP server." />
+  <meta property="og:title" content="XAHAU Command Center — Real-Time Xahau Network Cockpit" />
+  <meta property="og:description" content="Command the live Xahau Network (21337) in real time — zero custody, local-first, and agent-ready." />
+  <meta property="og:image" content="media/screenshots/01-command-deck.png" />
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <style>
+    :root {
+      --bg: #020617;
+      --surface: #0b1124;
+      --card: #0f172a;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --gold: #fbbf24;
+      --gold-dark: #f59e0b;
+      --cyan: #22d3ee;
+      --emerald: #34d399;
+      --violet: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background:
+        radial-gradient(900px 460px at 85% -10%, rgba(251, 191, 36, 0.08), transparent 65%),
+        radial-gradient(760px 420px at 10% 18%, rgba(34, 211, 238, 0.07), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 76px; }
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .logo-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.01em;
+    }
+    .logo-row img { width: 38px; height: 38px; border-radius: 10px; }
+    .nav-links { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; transition: color .15s; }
+    .nav-links a:hover { color: var(--gold); }
+    .hero { padding: 52px 0 34px; text-align: center; }
+    .pill {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+    h1 {
+      font-size: clamp(32px, 5vw, 54px);
+      line-height: 1.1;
+      margin: 18px auto 14px;
+      max-width: 880px;
+      letter-spacing: -0.02em;
+    }
+    h1 span { color: var(--gold); }
+    .sub { color: var(--muted); font-size: 18px; max-width: 780px; margin: 0 auto 28px; }
+    .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-weight: 700;
+      text-decoration: none;
+      border: 1px solid #334155;
+      color: var(--text);
+      background: var(--surface);
+      transition: transform .12s, border-color .15s, background .15s;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--cyan); }
+    .btn.primary { background: var(--gold); color: #1c1917; border-color: var(--gold); }
+    .btn.primary:hover { background: #fcd34d; border-color: #fcd34d; }
+    .btn.cyan { background: rgba(34, 211, 238, 0.14); color: #67e8f9; border-color: rgba(34, 211, 238, 0.5); }
+    .btn.cyan:hover { background: rgba(34, 211, 238, 0.22); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin: 34px 0 18px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .stat strong { display: block; font-size: 25px; color: var(--gold); font-variant-numeric: tabular-nums; }
+    .stat span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    h2 { font-size: 26px; margin: 52px 0 12px; letter-spacing: -0.01em; }
+    .section-sub { color: var(--muted); margin: 0 0 18px; font-size: 15px; }
+    .video-shell {
+      background: var(--card);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    }
+    .video-shell video {
+      width: 100%;
+      border-radius: 10px;
+      display: block;
+      background: #050914;
+    }
+    .video-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 4px 2px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .video-meta a { color: var(--cyan); text-decoration: none; font-weight: 600; }
+    .shot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .shot-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color .15s, transform .15s;
+      text-align: left;
+      padding: 0;
+      color: inherit;
+    }
+    .shot-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+    .shot-card img { width: 100%; display: block; aspect-ratio: 16 / 10; object-fit: cover; }
+    .shot-card .cap { padding: 10px 12px; }
+    .shot-card .cap strong { display: block; font-size: 13px; color: var(--text); }
+    .shot-card .cap span { font-size: 12px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 16px; color: var(--text); }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--cyan);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .dl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .dl-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-decoration: none;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color .15s, transform .12s;
+    }
+    .dl-card:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .dl-card .os { font-weight: 800; color: var(--gold); font-size: 15px; }
+    .dl-card .file { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      overflow: auto;
+      font-size: 13px;
+      color: #e2e8f0;
+      margin-top: 16px;
+    }
+    .notice {
+      margin-top: 44px;
+      padding: 18px 20px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .notice code { color: var(--gold); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    footer { margin-top: 32px; text-align: center; color: var(--muted); font-size: 13px; }
+    footer a { color: var(--gold); text-decoration: none; }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 1000;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-inner { max-width: 1240px; width: 100%; text-align: center; }
+    .lightbox-inner img { max-width: 100%; max-height: 82vh; border-radius: 12px; border: 1px solid rgba(251, 191, 36, 0.5); }
+    .lightbox-caption { margin-top: 10px; color: #e2e8f0; font-size: 14px; font-weight: 600; }
+    .lightbox-close {
+      position: fixed;
+      top: 18px;
+      right: 22px;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="logo-row" href="#">
+        <img src="logo.svg" alt="XAHAU Command Center Logo" />
+        <span>XAHAU Command Center</span>
+      </a>
+      <div class="nav-links">
+        <a href="#tour">Video &amp; Tour</a>
+        <a href="#downloads">Downloads</a>
+        <a href="#features">Modules</a>
+        <a href="#security">Security</a>
+        <a href="https://github.com/petebiggam357/xahau-command-center" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <span class="pill">Open Source • v0.1.0-beta • Xahau 21337 &amp; Testnet 21338 • MIT</span>
+      <h1>Command the Live <span>Xahau Network</span> in Real Time</h1>
+      <p class="sub">
+        Zero-custody, local-first cross-platform desktop cockpit for Xahau — uniting 60fps consensus telemetry, a 3D holographic validator globe, Layer-1 Hooks &amp; ~4% APY Balance Rewards, Evernode Host telemetry, XLS-35 URITokens, XLS-55 Remit, a Rust Argon2id vault, Reserve Sweeper, 1-click Docker <code>xahaud</code>, and an 18-tool local MCP server.
+      </p>
+      <div class="cta-row">
+        <a id="smart-dl" class="btn primary" href="https://github.com/petebiggam357/xahau-command-center/releases/tag/v0.1.0-beta">Download v0.1.0-beta</a>
+        <a class="btn cyan" href="#tour">Watch 1080p Tour</a>
+        <a class="btn" href="https://github.com/petebiggam357/xahau-command-center" target="_blank" rel="noopener">View on GitHub</a>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><strong>13</strong><span>Cockpit Modules</span></div>
+      <div class="stat"><strong>18</strong><span>Local MCP Tools</span></div>
+      <div class="stat"><strong>60fps</strong><span>Canvas &amp; 3D Globe</span></div>
+      <div class="stat"><strong>Argon2id</strong><span>Rust Vault Sidecar</span></div>
+      <div class="stat"><strong>~4% APY</strong><span>Balance Rewards</span></div>
+      <div class="stat"><strong>100%</strong><span>Free &amp; Open Source</span></div>
+    </section>
+
+    <section id="tour">
+      <h2>1080p Feature Tour &amp; Live Cockpit Screenshots</h2>
+      <p class="section-sub">Every screenshot and frame below is captured directly from the live XAHAU Command Center desktop app.</p>
+
+      <div class="video-shell">
+        <video controls playsinline preload="metadata" poster="media/screenshots/01-command-deck.png">
+          <source src="media/xahau-command-center-promo.mp4" type="video/mp4" />
+          Your browser does not support HTML5 video. View the <a href="media/xahau-command-center-tour.gif">animated GIF tour</a>.
+        </video>
+        <div class="video-meta">
+          <span>Full 1080p Launch Promo • XAHAU Command Center v0.1.0-beta</span>
+          <a href="media/xahau-command-center-tour.gif" target="_blank" rel="noopener">Open Lightweight GIF Tour →</a>
+        </div>
+      </div>
+
+      <div class="shot-grid">
+        <button class="shot-card" type="button" data-src="media/screenshots/01-command-deck.png" data-cap="01 / Command Deck — 60fps Consensus Core, Particle River, Mempool &amp; L1 Hooks Heartbeat">
+          <img src="media/screenshots/01-command-deck.png" alt="Command Deck" loading="lazy" />
+          <div class="cap"><strong>01 / Command Deck</strong><span>Consensus Core, Particle River &amp; Hooks Heartbeat</span></div>
+        </button>
+        <button class="shot-card" type="button" data-src="media/screenshots/02-wallets-defi.png" data-cap="02 / Wallets &amp; Pro DeFi — Rust Argon2id Vault, Reserve Sweeper, Balance Rewards &amp; Hardware Signers">
+          <img src="media/screenshots/02-wallets-defi.png" alt="Wallets &amp; Pro DeFi" loading="lazy" />
+          <div class="cap"><strong>02 / Wallets &amp; Pro DeFi</strong><span>Rust Vault, Reserve Sweeper &amp; Hardware Signers</span></div>
+        </button>
+        <button class="shot-card" type="button" data-src="media/screenshots/03-3d-globe.png" data-cap="03 / 3D Holographic Globe — WebGL2 Continents, Fresnel Atmosphere &amp; Xahau UNL Validator Arcs">
+          <img src="media/screenshots/03-3d-globe.png" alt="3D Holographic Globe" loading="lazy" />
+          <div class="cap"><strong>03 / 3D Holographic Globe</strong><span>WebGL2 Xahau UNL Validators &amp; Consensus Arcs</span></div>
+        </button>
+        <button class="shot-card" type="button" data-src="media/screenshots/04-tokens-dex.png" data-cap="04 / Tokens &amp; Pro DEX — XAH/USD &amp; EVR OHLCV Charts, Technical Indicators &amp; CLOB Orderbooks">
+          <img src="media/screenshots/04-tokens-dex.png" alt="Tokens &amp; Pro DEX" loading="lazy" />
+          <div class="cap"><strong>04 / Tokens &amp; Pro DEX</strong><span>EVR / XAH/USD OHLCV Charts &amp; CLOB Depth</span></div>
+        </button>
+        <button class="shot-card" type="button" data-src="media/screenshots/05-uritoken-studio.png" data-cap="05 / XLS-35 URIToken Studio — 1-of-1 Mint, Collection Batch Minter &amp; Offer Manager">
+          <img src="media/screenshots/05-uritoken-studio.png" alt="XLS-35 URIToken Studio" loading="lazy" />
+          <div class="cap"><strong>05 / XLS-35 URIToken Studio</strong><span>1-of-1 Mint, Batch Minter &amp; Sell Offers</span></div>
+        </button>
+        <button class="shot-card" type="button" data-src="media/screenshots/06-hooks-rewards.png" data-cap="06 / Hooks &amp; Rewards Studio — Multi-Slot SetHook (0–9), HookGrants, Evernode Host &amp; Multi-Wallet Sweeper">
+          <img src="media/screenshots/06-hooks-rewards.png" alt="Hooks &amp; Rewards Studio" loading="lazy" />
+          <div class="cap"><strong>06 / Hooks &amp; Rewards Studio</strong><span>Slots 0–9 SetHook, JSHooks Playground &amp; Sweeper</span></div>
+        </button>
+        <button class="shot-card" type="button" data-src="media/screenshots/07-node-ops.png" data-cap="07 / My Node Ops — 1-Click Docker xahaud Node, Custom Storage Drive &amp; Config Diff Studio">
+          <img src="media/screenshots/07-node-ops.png" alt="My Node Ops" loading="lazy" />
+          <div class="cap"><strong>07 / My Node Ops</strong><span>1-Click Docker xahaud &amp; Health Doctor</span></div>
+        </button>
+        <button class="shot-card" type="button" data-src="media/screenshots/08-xahau-academy-animations.png" data-cap="08 / Xahau Academy — 12 Interactive Lessons, 6 Live 60fps Protocol Animations &amp; 24-Term Glossary">
+          <img src="media/screenshots/08-xahau-academy-animations.png" alt="Xahau Academy" loading="lazy" />
+          <div class="cap"><strong>08 / Xahau Academy</strong><span>12 Lessons &amp; 6 Interactive 60fps Animations</span></div>
+        </button>
+      </div>
+    </section>
+
+    <section id="downloads">
+      <h2>Native Desktop Packages (v0.1.0-beta)</h2>
+      <p class="section-sub">Pre-built cross-platform desktop binaries with per-platform SHA-256 checksums published automatically via GitHub Actions.</p>
+
+      <div class="dl-grid">
+        <a class="dl-card" href="https://github.com/petebiggam357/xahau-command-center/releases/download/v0.1.0-beta/XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage">
+          <span class="os">Linux Portable (.AppImage)</span>
+          <span class="file">XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage</span>
+        </a>
+        <a class="dl-card" href="https://github.com/petebiggam357/xahau-command-center/releases/download/v0.1.0-beta/XAHAU-Command-Center-0.1.0-beta-win-x64-setup.exe">
+          <span class="os">Windows Installer (.exe)</span>
+          <span class="file">XAHAU-Command-Center-0.1.0-beta-win-x64-setup.exe</span>
+        </a>
+        <a class="dl-card" href="https://github.com/petebiggam357/xahau-command-center/releases/download/v0.1.0-beta/XAHAU-Command-Center-0.1.0-beta-win-x64-portable.exe">
+          <span class="os">Windows Portable (.exe)</span>
+          <span class="file">XAHAU-Command-Center-0.1.0-beta-win-x64-portable.exe</span>
+        </a>
+        <a class="dl-card" href="https://github.com/petebiggam357/xahau-command-center/releases/download/v0.1.0-beta/XAHAU-Command-Center-0.1.0-beta-mac-arm64.dmg">
+          <span class="os">macOS Apple Silicon (.dmg)</span>
+          <span class="file">XAHAU-Command-Center-0.1.0-beta-mac-arm64.dmg</span>
+        </a>
+        <a class="dl-card" href="https://github.com/petebiggam357/xahau-command-center/releases/tag/v0.1.0-beta">
+          <span class="os">SHA-256 Checksums &amp; Notes</span>
+          <span class="file">SHA256SUMS-linux.txt • win.txt • mac.txt</span>
+        </a>
+      </div>
+
+      <pre><code># Verify Linux download checksum &amp; launch:
+sha256sum -c SHA256SUMS-linux.txt
+chmod +x XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage
+./XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage
+
+# Or build from source (Node 20 LTS + Rust toolchain):
+git clone https://github.com/petebiggam357/xahau-command-center.git
+cd xahau-command-center &amp;&amp; npm install &amp;&amp; npm run build:rust &amp;&amp; npm run dev</code></pre>
+    </section>
+
+    <section id="features">
+      <h2>Engineered 100% Native for Xahau (21337 / 21338)</h2>
+      <div class="grid">
+        <div class="card">
+          <span class="tag">Layer-1 Smart Contracts</span>
+          <h3>Multi-Slot Hooks, JSHooks &amp; CronSet</h3>
+          <p>Deploy `.wasm` or zero-bytecode `HookHash` references into Slots 0–9, attach `HookGrants`, decode `HookState` (`XFL`/UTF-8/`r-address`), schedule XLS-75 `CronSet`, and test in 1 click on JSHooks Devnet.</p>
+        </div>
+        <div class="card">
+          <span class="tag">~4% APY Native Yield</span>
+          <h3>Balance Rewards &amp; Reserve Sweeper</h3>
+          <p>Live 30-day `ClaimReward` countdowns, Multi-Wallet Rewards Sweeper Matrix, ClaimReward income trend chart, and a built-in Owner Reserve Sweeper reclaiming trapped 0.2 XAH objects.</p>
+        </div>
+        <div class="card">
+          <span class="tag">Ecosystem Primitives</span>
+          <h3>Evernode Host, URITokens, Remit &amp; Import</h3>
+          <p>Inspect Evernode (`EVR`) hosts directly via RPC, mint &amp; trade XLS-35 URITokens, push atomic XLS-55 `Remit` bundles, tag objects via XLS-56 `SetRemarks`, and decode Burn2Mint `Import` proofs.</p>
+        </div>
+        <div class="card">
+          <span class="tag">AI &amp; Node Operations</span>
+          <h3>18-Tool Local MCP Hub &amp; Docker xahaud</h3>
+          <p>Connect Claude Desktop, Cursor, or Antigravity over `127.0.0.1:18491/mcp` (or use the zero-key Local Copilot) alongside a 1-click Docker `xahaud` node launcher with live `xahaud.cfg` diffs.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="security">
+      <div class="notice">
+        <strong>Security &amp; Zero-Custody Architecture:</strong> Secret seeds are encrypted at rest inside the process-isolated Rust sidecar (<code>xahau-vault-sidecar</code>) using <strong>Argon2id (64 MiB) + AES-256-GCM</strong> with deterministic RAM zeroization on lock/timeout/exit. Hardware &amp; cold signers (Ledger WebHID, Trezor, Keystone, Tangem, Xaman QR) are supported natively. The loopback MCP server <strong>never</strong> signs or broadcasts transactions autonomously — every transaction passes through the Human-in-the-Loop Signing Modal with automatic Xahau <code>NetworkID</code> protection.
+        <br /><br />
+        <strong>Support Open-Source Development (Optional XAH Tip):</strong> <code>rNTfyfJaYFbcqSwTKxNwTC322zFziC5LiE</code>
+      </div>
+    </section>
+
+    <footer>
+      MIT License • <a href="https://github.com/petebiggam357/xahau-command-center" target="_blank" rel="noopener">petebiggam357/xahau-command-center</a> • Built for the Xahau Community
+    </footer>
+  </div>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot Preview">
+    <button id="lb-close" class="lightbox-close" type="button">Close (Esc)</button>
+    <div class="lightbox-inner">
+      <img id="lb-img" src="" alt="Expanded Screenshot" />
+      <div id="lb-cap" class="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Smart OS-aware download button
+      const ua = navigator.userAgent.toLowerCase();
+      const btn = document.getElementById('smart-dl');
+      const base = 'https://github.com/petebiggam357/xahau-command-center/releases/download/v0.1.0-beta';
+      if (btn) {
+        if (ua.includes('win')) {
+          btn.href = base + '/XAHAU-Command-Center-0.1.0-beta-win-x64-setup.exe';
+          btn.textContent = 'Download for Windows (.exe)';
+        } else if (ua.includes('mac')) {
+          btn.href = base + '/XAHAU-Command-Center-0.1.0-beta-mac-arm64.dmg';
+          btn.textContent = 'Download for macOS (.dmg)';
+        } else if (ua.includes('linux')) {
+          btn.href = base + '/XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage';
+          btn.textContent = 'Download for Linux (.AppImage)';
+        }
+      }
+
+      // Click-to-zoom screenshot lightbox
+      const lb = document.getElementById('lightbox');
+      const lbImg = document.getElementById('lb-img');
+      const lbCap = document.getElementById('lb-cap');
+      const lbClose = document.getElementById('lb-close');
+      document.querySelectorAll('.shot-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          lbImg.src = card.getAttribute('data-src') || '';
+          lbCap.textContent = card.getAttribute('data-cap') || '';
+          lb.classList.add('open');
+        });
+      });
+      const closeLb = () => lb.classList.remove('open');
+      lbClose.addEventListener('click', closeLb);
+      lb.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLb(); });
+    })();
+  </script>
+</body>
+</html>

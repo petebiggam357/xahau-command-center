@@ -3,7 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/petebiggam357/xahau-command-center/releases"><img src="https://img.shields.io/badge/version-v0.1.0--beta-fbbf24?style=for-the-badge" alt="Version" /></a>
+  <a href="https://petebiggam357.github.io/xahau-command-center/"><img src="https://img.shields.io/badge/website-Live%20Showcase-fbbf24?style=for-the-badge" alt="Live Showcase" /></a>
+  <a href="https://github.com/petebiggam357/xahau-command-center/releases"><img src="https://img.shields.io/badge/version-v0.1.0--beta-f59e0b?style=for-the-badge" alt="Version" /></a>
   <a href="#xahau-network-support"><img src="https://img.shields.io/badge/network-Xahau%2021337%20%E2%80%A2%20Testnet%2021338-22d3ee?style=for-the-badge" alt="Network" /></a>
   <a href="#cross-platform-packaging"><img src="https://img.shields.io/badge/platforms-Linux%20%E2%80%A2%20Windows%20%E2%80%A2%20macOS-34d399?style=for-the-badge" alt="Platforms" /></a>
   <a href="#security--vault-architecture"><img src="https://img.shields.io/badge/security-Rust%20Argon2id%20%E2%80%A2%20PQC%20%E2%80%A2%20MCP-a78bfa?style=for-the-badge" alt="Security" /></a>
