@@ -1116,6 +1116,7 @@ export interface XrplDesktopApi {
   dockerInspectStorage: (targetPath?: string) => Promise<NodeStorageInfo>;
   dockerProvisionNode: (req: DockerProvisionRequest) => Promise<{ ok: boolean; message?: string; status?: DockerNodeStatus; error?: string }>;
   dockerLifecycleAction: (action: 'start' | 'stop' | 'restart' | 'remove') => Promise<{ ok: boolean; message?: string; status?: DockerNodeStatus; error?: string }>;
+  dockerUpgradeImage: (image?: string) => Promise<{ ok: boolean; message?: string; status?: DockerNodeStatus; error?: string }>;
   dockerReadLogs: (tailLines?: number) => Promise<{ ok: boolean; lines: string[]; error?: string }>;
   nodeConfigLoad: (customDir?: string) => Promise<NodeConfigBundle>;
   nodeConfigSaveWithBackup: (payload: {

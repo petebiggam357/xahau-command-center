@@ -43,6 +43,8 @@ export class RustVaultSidecarClient {
   private seq = 1;
   private pending = new Map<number, PendingCall>();
   private shuttingDown = false;
+  private unavailable = false;
+  private lastError: string | null = null;
   private restartCount = 0;
   private lastRestartAt = 0;
   private restartTimer: NodeJS.Timeout | null = null;
@@ -56,16 +58,30 @@ export class RustVaultSidecarClient {
     return Boolean(this.proc && !this.proc.killed && this.proc.exitCode === null);
   }
 
-  public getHealth(): { running: boolean; pid: number | null; restartCount: number } {
+  public isUnavailable(): boolean {
+    return this.unavailable;
+  }
+
+  public getHealth(): { running: boolean; pid: number | null; restartCount: number; unavailable: boolean; lastError: string | null } {
     return {
       running: this.isRunning(),
       pid: this.proc?.pid ?? null,
       restartCount: this.restartCount,
+      unavailable: this.unavailable,
+      lastError: this.lastError,
     };
   }
 
+  private rejectAllPending(reason: string): void {
+    for (const [id, item] of this.pending.entries()) {
+      clearTimeout(item.timer);
+      item.reject(new Error(reason));
+      this.pending.delete(id);
+    }
+  }
+
   public start(): void {
-    if (this.isRunning()) return;
+    if (this.isRunning() || this.unavailable) return;
     this.shuttingDown = false;
     if (this.restartTimer) {
       clearTimeout(this.restartTimer);
@@ -73,13 +89,42 @@ export class RustVaultSidecarClient {
     }
     fsSync.mkdirSync(this.storageDir, { recursive: true });
 
-    const child = spawn(this.binaryPath, ['--vault-dir', this.storageDir], {
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
+    let child: ChildProcessWithoutNullStreams;
+    try {
+      child = spawn(this.binaryPath, ['--vault-dir', this.storageDir], {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+    } catch (err) {
+      this.unavailable = true;
+      this.lastError = err instanceof Error ? err.message : 'Failed to spawn Rust vault sidecar';
+      this.rejectAllPending(this.lastError);
+      return;
+    }
 
     this.proc = child;
     this.rl = readline.createInterface({ input: child.stdout });
+
+    // Prevent unhandled stream errors (e.g. Windows write EPIPE if sidecar terminates early)
+    const onStreamError = (err: Error) => {
+      this.lastError = err.message || 'Rust vault sidecar pipe error';
+      this.rejectAllPending(`Rust vault sidecar pipe error: ${this.lastError}`);
+    };
+    child.stdin.on('error', onStreamError);
+    child.stdout.on('error', onStreamError);
+    child.stderr.on('error', onStreamError);
+    child.stderr.on('data', (chunk) => {
+      const msg = String(chunk ?? '').trim();
+      if (msg) this.lastError = msg.slice(0, 240);
+    });
+
+    child.on('error', (err) => {
+      this.unavailable = true;
+      this.lastError = err.message || 'Rust vault sidecar spawn error';
+      this.rejectAllPending(`Rust vault sidecar error: ${this.lastError}`);
+      this.proc = null;
+      this.rl = null;
+    });
 
     this.rl.on('line', (line) => {
       if (!line.trim()) return;
@@ -99,12 +144,11 @@ export class RustVaultSidecarClient {
       }
     });
 
-    child.on('exit', () => {
-      for (const [id, item] of this.pending.entries()) {
-        clearTimeout(item.timer);
-        item.reject(new Error('Rust vault sidecar exited unexpectedly'));
-        this.pending.delete(id);
-      }
+    child.on('exit', (code, signal) => {
+      const reason = this.lastError
+        ? `Rust vault sidecar exited (${code ?? signal ?? 'unknown'}): ${this.lastError}`
+        : `Rust vault sidecar exited unexpectedly (${code ?? signal ?? 'unknown'})`;
+      this.rejectAllPending(reason);
       this.proc = null;
       this.rl = null;
 
@@ -113,20 +157,23 @@ export class RustVaultSidecarClient {
         if (now - this.lastRestartAt > 60_000) {
           this.restartCount = 0;
         }
-        if (this.restartCount < 5) {
+        if (this.restartCount < 3) {
           this.restartCount += 1;
           this.lastRestartAt = now;
           const delayMs = Math.min(5000, 400 * 2 ** (this.restartCount - 1));
           this.restartTimer = setTimeout(() => {
             this.restartTimer = null;
-            if (!this.shuttingDown && !this.isRunning()) {
+            if (!this.shuttingDown && !this.unavailable && !this.isRunning()) {
               try {
                 this.start();
               } catch {
-                // next call() will retry start
+                this.unavailable = true;
               }
             }
           }, delayMs);
+        } else {
+          // Fast-fail into Node fallback after repeated crash loops (e.g. missing OS runtime)
+          this.unavailable = true;
         }
       }
     });
@@ -154,12 +201,15 @@ export class RustVaultSidecarClient {
   }
 
   private call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    if (this.unavailable) {
+      return Promise.reject(new Error(this.lastError ?? 'Rust vault sidecar unavailable'));
+    }
     if (!this.isRunning()) {
       this.start();
     }
     return new Promise<T>((resolve, reject) => {
-      if (!this.proc || !this.proc.stdin.writable) {
-        reject(new Error('Rust vault sidecar stdin unavailable'));
+      if (this.unavailable || !this.proc || !this.proc.stdin.writable || this.proc.stdin.destroyed) {
+        reject(new Error(this.lastError ?? 'Rust vault sidecar stdin unavailable'));
         return;
       }
       const id = this.seq++;
@@ -174,7 +224,27 @@ export class RustVaultSidecarClient {
         timer,
       });
 
-      this.proc.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
+      try {
+        this.proc.stdin.write(`${JSON.stringify({ id, method, params })}\n`, (writeErr) => {
+          if (writeErr) {
+            const pendingItem = this.pending.get(id);
+            if (pendingItem) {
+              clearTimeout(pendingItem.timer);
+              this.pending.delete(id);
+              pendingItem.reject(new Error(`Rust vault sidecar write error: ${writeErr.message}`));
+            }
+          }
+        });
+      } catch (err) {
+        const pendingItem = this.pending.get(id);
+        if (pendingItem) {
+          clearTimeout(pendingItem.timer);
+          this.pending.delete(id);
+          pendingItem.reject(
+            err instanceof Error ? err : new Error('Rust vault sidecar write failed')
+          );
+        }
+      }
     });
   }
 

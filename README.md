@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://petebiggam357.github.io/xahau-command-center/"><img src="https://img.shields.io/badge/website-Live%20Showcase-fbbf24?style=for-the-badge" alt="Live Showcase" /></a>
-  <a href="https://github.com/petebiggam357/xahau-command-center/releases"><img src="https://img.shields.io/badge/version-v0.1.0--beta-f59e0b?style=for-the-badge" alt="Version" /></a>
+  <a href="https://github.com/petebiggam357/xahau-command-center/releases"><img src="https://img.shields.io/badge/version-v0.1.1--beta-f59e0b?style=for-the-badge" alt="Version" /></a>
   <a href="#xahau-network-support"><img src="https://img.shields.io/badge/network-Xahau%2021337%20%E2%80%A2%20Testnet%2021338-22d3ee?style=for-the-badge" alt="Network" /></a>
   <a href="#cross-platform-packaging"><img src="https://img.shields.io/badge/platforms-Linux%20%E2%80%A2%20Windows%20%E2%80%A2%20macOS-34d399?style=for-the-badge" alt="Platforms" /></a>
   <a href="#security--vault-architecture"><img src="https://img.shields.io/badge/security-Rust%20Argon2id%20%E2%80%A2%20PQC%20%E2%80%A2%20MCP-a78bfa?style=for-the-badge" alt="Security" /></a>
@@ -78,7 +78,7 @@
 | **Hooks & Rewards Studio** | Complete native Xahau smart-contract & rewards cockpit: **Live 30-Day Balance Rewards Countdown, Progress Bar & Claimable XAH Calculator** + **Multi-Wallet Vault Rewards Sweeper Matrix** (scan all tracked wallets at once, total accrued XAH, claim sequentially, and fire OS Desktop Alerts when ready), **Multi-Slot Hook Chain Manager (`Slots 0–9`) & `HookGrants` Builder** with **Zero-Bytecode `HookHash` Reference Installer & `.wasm` Uploader (`SetHook`)**, **1-Click Hook Configuration Recipes** & interactive inverted **`HookOn` bitmask builder**, **Hook `Invoke` Builder**, **Smart `HookState` Namespace Decoder** (auto-decoding `UTF-8`, 20-byte `r-addresses`, `XFL` 64-bit floats & `uint64`), **Scheduled Layer-1 Cron (`CronSet` / XLS-75)**, **Evernode (`EVR`) Host & HookState Telemetry Inspector**, and **Structured Governance Game / `UNLReport` Validator Seat Cards**. |
 | **Xahau Primitives Studio** | Native **XLS-55 `Remit`** atomic multi-asset push builder (bundle XAH + multiple IOUs + optional `Inform` Hook in one transaction), **XLS-56 `SetRemarks`** on-ledger object tagger (with 1-click AccountRoot ObjectID lookup, `tfImmutable` & mutable deletion), **Burn2Mint (`Import` / `tt = 97`) Proof & Blob Inspector** (also integrated into the Deep Inspector Drawer), 1-click issuer **`AccountSet`** flags & regulated **`Clawback`**, and **`/.well-known/xahau.toml`** generator, linter & 1-click on-ledger `Domain` linker. |
 | **RPC Console & Time Machine** | Interactive **`xahaud` JSON-RPC / WebSocket Playground** (`server_info`, `fee`, `account_info`, `account_objects`, `unl_report`, `book_offers` on `XAH/EVR`, `gateway_balances`, `ledger_entry`), **Ledger Time Machine** to step across historical validated ledgers, and an embedded **Xahau Developer Codec Workbench** (**XFL 64-bit Float Encoder/Decoder**, **20-Byte AccountID ↔ `r-Address` Converter**, **`HookOn` 256-Bit Bitmask Inspector**, and **UTF-8 ↔ Hex** utility). |
-| **My Node Ops & Docker (`xahaud`)** | **1-Click Cross-Platform Docker `xahaud` Launcher** (`ghcr.io/xahau/xahaud:latest`, container `xahau-command-node`, Mainnet `21337` / Testnet `21338`, loopback-only host admin `127.0.0.1:5005`, peer port `21337`), **Automatic Node Health Doctor & 5-Stage Sync Tracker**, **Custom Storage Drive & Folder Picker** (`fs.statfs` free-space monitoring), **Visual `xahaud.cfg` & `validators-xahau.txt` Diff Studio** with timestamped `.bak` auto-backups, SSH-tunneled admin telemetry, and **Auto-Detecting Local/Docker Log Tailer**. |
+| **My Node Ops & Docker (`xahaud`)** | **1-Click Cross-Platform Docker `xahaud` Launcher & In-Place Image Upgrader** (`ghcr.io/xahau/xahaud:latest` / `:release` / `:dev` tag picker, `--user 0:0` mount preservation with zero config/ledger loss, container `xahau-command-node`, Mainnet `21337` / Testnet `21338`, loopback-only host admin `127.0.0.1:5005`, peer port `21337`), **Post-Quantum Node & Vault Readiness Audit**, **Automatic Node Health Doctor & 5-Stage Sync Tracker**, **Custom Storage Drive & Folder Picker** (`fs.statfs` free-space monitoring), **Visual `xahaud.cfg` & `validators-xahau.txt` Diff Studio** with timestamped `.bak` auto-backups, SSH-tunneled admin telemetry, and **Auto-Detecting Local/Docker Log Tailer**. |
 | **Analytics, Themes & Diagnostics** | Embedded **WebAssembly SQLite (`command-center.sqlite`)** recording ledger throughput & tracked wallet transaction journals, **Portfolio Net Worth Trend & Asset Allocation**, **1-click CoinTracker/Koinly Tax CSV** & raw CSV export, **5 HUD Themes** (defaulting to signature **Xahau Gold**, plus Cyber Cyan, Emerald Matrix, Solar Amber & Midnight HC), **Redacted Diagnostics Export** (auto-strips seeds), **OS System Tray Mode**, **30s Background Node Watchdog**, and **Seamless In-Place App Updater** (`SHA-256` verification + atomic Linux `.AppImage` swap with `.prev.bak` rollback). |
 | **Xahau Academy (Education)** | 100% native Xahau interactive academy with **12 Xahau-focused lessons** (NetworkID `21337`, Balance Rewards, Layer-1 Hooks, XLS-75 `CronSet`, XLS-35 URITokens, XLS-55 Remit, Governance Game & `xahaud`), **6 Interactive 60fps Xahau Protocol Animations** (including interactive `accept`/`rollback`/`emit` Hook Lifecycle & 30-day Balance Rewards Accumulator), **mastery progress tracking**, **Interactive Reserve & Fee Simulator** (`1 XAH` base + `0.2 XAH` owner reserve), **24-term searchable Xahau Glossary**, and curated official Xahau docs & explorer links. |
 
@@ -141,18 +141,18 @@ flowchart LR
 
 ## Quick Start
 
-### Option 1: Launch a Packaged Release (`v0.1.0-beta`)
+### Option 1: Launch a Packaged Release (`v0.1.1-beta`)
 
 Download the package for your operating system from the **Releases** page:
 
 - **Linux (`.AppImage`):**
   ```bash
-  chmod +x XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage
-  ./XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage
+  chmod +x XAHAU-Command-Center-0.1.1-beta-linux-x86_64.AppImage
+  ./XAHAU-Command-Center-0.1.1-beta-linux-x86_64.AppImage
   ```
   > **Ubuntu / Debian tip:** If AppArmor user-namespace restrictions or missing FUSE2 prevent direct launch, run with `--appimage-extract-and-run --no-sandbox`. On first AppImage launch, the desktop dock icon is automatically registered in `~/.local/share/icons` and `~/.local/share/applications`.
-- **Windows (`.exe`):** Run `XAHAU-Command-Center-0.1.0-beta-win-x64-setup.exe` (installer) or `XAHAU-Command-Center-0.1.0-beta-win-x64-portable.exe` (standalone portable binary).
-- **macOS (`.dmg`):** Open `XAHAU-Command-Center-0.1.0-beta-mac-arm64.dmg` (Apple Silicon) and drag **XAHAU Command Center** to Applications.
+- **Windows (`.exe`):** Run `XAHAU-Command-Center-0.1.1-beta-win-x64-setup.exe` (installer) or `XAHAU-Command-Center-0.1.1-beta-win-x64-portable.exe` (standalone portable binary).
+- **macOS (`.dmg`):** Open `XAHAU-Command-Center-0.1.1-beta-mac-arm64.dmg` (Apple Silicon) and drag **XAHAU Command Center** to Applications.
 
 #### Verify Release Checksums (SHA-256)
 
@@ -166,7 +166,7 @@ sha256sum -c SHA256SUMS-linux.txt
 shasum -a 256 -c SHA256SUMS-mac.txt
 
 # Windows (PowerShell)
-Get-FileHash .\XAHAU-Command-Center-0.1.0-beta-win-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\XAHAU-Command-Center-0.1.1-beta-win-x64-setup.exe -Algorithm SHA256
 ```
 
 ### Option 2: Run From Source (Development)
@@ -208,9 +208,9 @@ Open **My Node Ops** in the left navigation rail:
 ## Cross-Platform Packaging
 
 ```bash
-npm run dist:linux   # -> release/XAHAU-Command-Center-0.1.0-beta-linux-x86_64.AppImage
-npm run dist:win     # -> release/XAHAU-Command-Center-0.1.0-beta-win-x64-{setup,portable}.exe
-npm run dist:mac     # -> release/XAHAU-Command-Center-0.1.0-beta-mac-arm64.dmg
+npm run dist:linux   # -> release/XAHAU-Command-Center-0.1.1-beta-linux-x86_64.AppImage
+npm run dist:win     # -> release/XAHAU-Command-Center-0.1.1-beta-win-x64-{setup,portable}.exe
+npm run dist:mac     # -> release/XAHAU-Command-Center-0.1.1-beta-mac-arm64.dmg
 ```
 
 ---

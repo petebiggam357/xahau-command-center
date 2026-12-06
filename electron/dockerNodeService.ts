@@ -391,6 +391,8 @@ export class DockerNodeService {
           CONTAINER_NAME,
           '--restart',
           'unless-stopped',
+          '--user',
+          '0:0',
           '-p',
           '127.0.0.1:5005:5005',
           '-p',
@@ -415,6 +417,82 @@ export class DockerNodeService {
       return {
         ok: false,
         error: err instanceof Error ? err.message : 'Failed to start Docker container',
+        status: await this.getStatus(),
+      };
+    }
+  }
+
+  public async upgradeNodeImage(
+    targetImage?: string
+  ): Promise<{ ok: boolean; message?: string; status?: DockerNodeStatus; error?: string }> {
+    await this.ensureSettingsLoaded();
+    const status = await this.getStatus();
+    if (!status.daemonRunning) {
+      return {
+        ok: false,
+        error: status.error ?? 'Docker daemon is not running.',
+        status,
+      };
+    }
+
+    const image = (targetImage?.trim() || DEFAULT_IMAGE).trim();
+    if (!/^[a-z0-9][a-z0-9._\/:@-]{2,180}$/i.test(image)) {
+      return {
+        ok: false,
+        error: `Invalid Docker image reference: "${image}"`,
+        status,
+      };
+    }
+
+    const configDir = this.defaultConfigDir;
+    const dataDir = this.activeDataDir;
+    await fs.mkdir(configDir, { recursive: true });
+    await fs.mkdir(path.join(dataDir, 'db'), { recursive: true });
+    await fs.mkdir(path.join(dataDir, 'log'), { recursive: true });
+
+    try {
+      // 1. Pull target xahaud image before stopping the live container
+      await runDocker(['pull', image], 240_000);
+
+      // 2. Recreate container in place preserving host /config and /data mounts (zero ledger loss)
+      if (status.containerExists) {
+        await runDocker(['rm', '-f', CONTAINER_NAME], 30_000).catch(() => undefined);
+      }
+
+      await runDocker(
+        [
+          'run',
+          '-d',
+          '--name',
+          CONTAINER_NAME,
+          '--restart',
+          'unless-stopped',
+          '--user',
+          '0:0',
+          '-p',
+          '127.0.0.1:5005:5005',
+          '-p',
+          '127.0.0.1:6006:6006',
+          '-p',
+          '21337:21337',
+          '-v',
+          `${configDir}:/opt/xahaud/etc`,
+          '-v',
+          `${dataDir}:/var/lib/xahaud`,
+          image,
+        ],
+        180_000
+      );
+
+      return {
+        ok: true,
+        message: `Upgraded ${CONTAINER_NAME} in place to ${image} (preserved xahaud.cfg and ledger DB in ${dataDir}).`,
+        status: await this.getStatus(),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to upgrade Docker xahaud image',
         status: await this.getStatus(),
       };
     }

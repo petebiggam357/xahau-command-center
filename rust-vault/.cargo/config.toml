@@ -1,0 +1,7 @@
+# Statically link the MSVC C Runtime on Windows so xahau-vault-sidecar.exe
+# runs cleanly on any Windows 10/11 machine without requiring VC++ Redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

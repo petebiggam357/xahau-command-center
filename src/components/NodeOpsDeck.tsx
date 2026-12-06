@@ -74,6 +74,9 @@ export const NodeOpsDeck: React.FC = () => {
   const [dockerLogs, setDockerLogs] = useState<string[]>([]);
   const [storagePathInput, setStoragePathInput] = useState('');
   const [storageBusy, setStorageBusy] = useState(false);
+  const [dockerUpgradeImageInput, setDockerUpgradeImageInput] = useState('ghcr.io/xahau/xahaud:latest');
+  const setActiveTab = useCommandStore((s) => s.setActiveTab);
+  const vaultStatus = useCommandStore((s) => s.vaultStatus);
 
   // Track 1: Visual xahaud.cfg & validators-xahau.txt Diff Studio State
   const [cfgDir, setCfgDir] = useState('');
@@ -606,6 +609,46 @@ export const NodeOpsDeck: React.FC = () => {
               </div>
             )}
           </div>
+
+          {/* v0.1.1-beta: Post-Quantum Node & Vault Readiness Audit (Xahau 21337) */}
+          <div className="md:col-span-2 rounded-xl bg-violet-500/10 border border-violet-400/35 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-violet-300 font-semibold flex items-center gap-1.5">
+                <Shield className="w-4 h-4" />
+                Post-Quantum Node &amp; Vault Readiness Audit (Xahau 21337)
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('wallets')}
+                className="px-2.5 py-1 rounded-lg bg-violet-500/20 border border-violet-400/40 text-[11px] font-mono text-violet-200 hover:bg-violet-500/30"
+              >
+                Open Wallet PQ Exposure Scanner →
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
+              <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5">
+                <div className="text-[10px] uppercase text-slate-500">Vault Cipher Posture</div>
+                <div className="text-emerald-300 font-bold mt-0.5">
+                  {vaultStatus.backend === 'rust-sidecar'
+                    ? 'Rust Argon2id + AES-256-GCM'
+                    : 'Node scrypt + AES-256-GCM'}
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">128-bit post-quantum symmetric security</div>
+              </div>
+              <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5">
+                <div className="text-[10px] uppercase text-slate-500">xahaud Node &amp; Admin Isolation</div>
+                <div className="text-cyan-300 font-bold mt-0.5">
+                  {nodeSnapshot?.buildVersion ? `v${nodeSnapshot.buildVersion}` : 'Ready for Docker xahaud'}
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Loopback-only 127.0.0.1:5005 admin RPC</div>
+              </div>
+              <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5">
+                <div className="text-[10px] uppercase text-slate-500">Key Hygiene &amp; Migration</div>
+                <div className="text-amber-300 font-bold mt-0.5">RegularKey + Cold Hardware Ready</div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Keep high-value XAH on unexposed cold keys</div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -679,6 +722,68 @@ export const NodeOpsDeck: React.FC = () => {
                 <div className="text-cyan-300 text-[11px] truncate mt-1" title={dockerStatus?.dataDir}>
                   {dockerStatus?.dataDir || '—'}
                 </div>
+              </div>
+            </div>
+
+            {/* v0.1.1-beta: 1-Click In-Place Docker xahaud Image Upgrader & Tag Picker */}
+            <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-amber-300 font-semibold">
+                    1-Click In-Place `xahaud` Image Upgrade (Zero Config / Ledger Loss)
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Pulls the selected official `ghcr.io/xahau/xahaud` tag and recreates `xahau-command-node` with `--user 0:0` preserving your existing `xahaud.cfg` and `NuDB`/`RocksDB` database.
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {['ghcr.io/xahau/xahaud:latest', 'ghcr.io/xahau/xahaud:release', 'ghcr.io/xahau/xahaud:dev'].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setDockerUpgradeImageInput(preset)}
+                      className={`px-2 py-1 rounded text-[10px] font-mono border ${
+                        dockerUpgradeImageInput === preset
+                          ? 'bg-amber-500/25 border-amber-400 text-amber-100'
+                          : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      :{preset.split(':')[1]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={dockerUpgradeImageInput}
+                  onChange={(e) => setDockerUpgradeImageInput(e.target.value)}
+                  placeholder="ghcr.io/xahau/xahaud:latest"
+                  className="flex-1 min-w-[240px] rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white"
+                />
+                <button
+                  type="button"
+                  disabled={dockerBusy || !dockerStatus?.daemonRunning}
+                  onClick={async () => {
+                    setDockerBusy(true);
+                    setDockerBanner(null);
+                    try {
+                      const res = await getXrplBridge().dockerUpgradeImage(dockerUpgradeImageInput);
+                      if (res.status) setDockerStatus(res.status);
+                      setDockerBanner({
+                        ok: res.ok,
+                        text: res.ok
+                          ? res.message || `Upgraded xahaud container to ${dockerUpgradeImageInput}`
+                          : res.error || 'Docker image upgrade failed',
+                      });
+                    } finally {
+                      setDockerBusy(false);
+                    }
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-xs font-mono font-semibold text-amber-100 disabled:opacity-50"
+                >
+                  {dockerBusy ? 'Upgrading…' : 'Pull & Upgrade Image'}
+                </button>
               </div>
             </div>
 

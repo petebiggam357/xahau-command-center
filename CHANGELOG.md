@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.1.1-beta] — 2026-12-05
+
+### Fixed & Added — Windows `write EPIPE` Crash Fix & Static MSVC Runtime, 1-Click In-Place Docker `xahaud` Upgrader, Post-Quantum Node Readiness Audit & macOS-14 CI Pin
+- **Windows `.exe` `write EPIPE` Crash Fix & Static MSVC Runtime (`+crt-static`):**
+  - Added `rust-vault/.cargo/config.toml` statically linking the MSVC C Runtime (`+crt-static`) into `xahau-vault-sidecar.exe` so Windows machines without VC++ Redistributable never fail to spawn the Rust vault sidecar.
+  - Hardened `RustVaultSidecarClient` (`electron/rustVaultClient.ts`) with `stdin`/`stdout`/`stderr`/`error`/`exit` listeners, safe write error callbacks, and fast-fail `unavailable` detection — eliminating uncaught `Error: write EPIPE` crashes.
+  - Added automatic graceful fallback in `WalletVaultService` to the built-in Node `AES-256-GCM + scrypt` vault engine if the Rust sidecar cannot start, and updated `scripts/stage-sidecar.mjs` to purge stale cross-OS binaries before packaging.
+- **1-Click In-Place Docker `xahaud` Image Upgrader & `--user 0:0` Mount Preservation (*My Node Ops*):**
+  - Added `docker:upgradeImage` (**Pull & Upgrade Image**) with official `ghcr.io/xahau/xahaud` tag presets (`:latest`, `:release`, `:dev`, or custom tag) that pulls the target image and recreates `xahau-command-node` in place with `--user 0:0` — zero `xahaud.cfg` or `NuDB`/`RocksDB` ledger loss and zero host-drive UID permission errors.
+- **Post-Quantum Node & Vault Readiness Audit (*My Node Ops*):**
+  - Added a live **Post-Quantum Node & Vault Readiness Audit (Xahau `21337`)** card summarizing Rust Argon2id + AES-256-GCM 128-bit PQ vault posture, `xahaud` version & loopback admin isolation, and a 1-click jump to the Wallets PQ Public-Key Exposure Scanner.
+- **macOS CI Runner Pin (`macos-14`) & GitHub Pages Showcase Sync:**
+  - Pinned `macos-14` in `.github/workflows/build.yml` to avoid `macos-latest` runner queue cancellations, and synced `docs/index.html` (live at `https://petebiggam357.github.io/xahau-command-center/`) to `v0.1.1-beta`.
+
+---
+
 ## [0.1.0-beta] — 2026-12-01
 
 ### Added — Beta Graduation: Hardened Multi-OS CI (macOS `.dmg` Fix), Local Copilot Xahau Routing, JSHooks Devnet Playground & Balance Rewards Trend Analytics

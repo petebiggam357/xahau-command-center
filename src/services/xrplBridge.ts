@@ -336,7 +336,7 @@ export function getXrplBridge(): Omit<XrplDesktopApi, 'isElectron' | 'platform' 
   return {
     isElectron: false,
     platform: 'web-preview',
-    version: '0.1.0-beta',
+    version: '0.1.1-beta',
     connectNetwork: (n, c) => fb.connectNetwork(n, c),
     getStreamStatus: () => fb.getStreamStatus(),
     rpcRequest: (cmd, params) => fb.rpcRequest(cmd, params),
@@ -385,6 +385,7 @@ export function getXrplBridge(): Omit<XrplDesktopApi, 'isElectron' | 'platform' 
     }),
     dockerProvisionNode: desktopOnlyErr,
     dockerLifecycleAction: desktopOnlyErr,
+    dockerUpgradeImage: desktopOnlyErr,
     dockerReadLogs: async () => ({ ok: false, lines: [], error: 'Desktop Electron mode required.' }),
     nodeConfigLoad: async (): Promise<NodeConfigBundle> => ({
       configDir: '',
@@ -462,25 +463,25 @@ export function getXrplBridge(): Omit<XrplDesktopApi, 'isElectron' | 'platform' 
     systemGetTrayUpdaterState: async (): Promise<TrayAndUpdaterSettings> => ({
       minimizeToTray: false,
       nodeWatchdogEnabled: false,
-      currentVersion: '0.1.0-beta',
+      currentVersion: '0.1.1-beta',
       updateState: 'idle',
     }),
     systemUpdateTraySettings: async () => ({
       minimizeToTray: false,
       nodeWatchdogEnabled: false,
-      currentVersion: '0.1.0-beta',
+      currentVersion: '0.1.1-beta',
       updateState: 'idle',
     }),
     systemCheckForUpdates: async () => ({
       minimizeToTray: false,
       nodeWatchdogEnabled: false,
-      currentVersion: '0.1.0-beta',
+      currentVersion: '0.1.1-beta',
       updateState: 'idle',
     }),
     systemDownloadUpdate: async () => ({
       minimizeToTray: false,
       nodeWatchdogEnabled: false,
-      currentVersion: '0.1.0-beta',
+      currentVersion: '0.1.1-beta',
       updateState: 'error',
       updateMessage: 'In-app updates require the packaged desktop application.',
     }),

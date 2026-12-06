@@ -1545,11 +1545,22 @@ export class WalletVaultService {
     return clamped;
   }
 
+  private rustSidecarDisabled = false;
+
   constructor(
     private readonly storageDir: string,
     private readonly osCipher?: OsCipherAdapter,
     private readonly rustSidecar?: RustVaultSidecarClient | null
   ) {}
+
+  private get activeRustSidecar(): RustVaultSidecarClient | null {
+    if (this.rustSidecarDisabled || !this.rustSidecar) return null;
+    if (typeof this.rustSidecar.isUnavailable === 'function' && this.rustSidecar.isUnavailable()) {
+      this.rustSidecarDisabled = true;
+      return null;
+    }
+    return this.rustSidecar;
+  }
 
   private syncTrackedAddresses(accounts: WalletAccountPublic[]): void {
     this.trackedAddresses.clear();
@@ -1714,15 +1725,24 @@ export class WalletVaultService {
 
   public async getStatus(): Promise<VaultStatus> {
     await this.ensurePrefsLoaded();
-    if (this.rustSidecar) {
-      const st = await this.rustSidecar.getStatus();
-      this.syncTrackedAddresses(st.accounts);
-      this.isUnlocked = Boolean(st.unlocked);
-      return {
-        ...st,
-        autoLockMinutes: this.autoLockMinutes,
-        autoLockAt: st.unlocked ? this.autoLockAt : null,
-      };
+    const sidecar = this.activeRustSidecar;
+    if (sidecar) {
+      try {
+        const st = await sidecar.getStatus();
+        this.syncTrackedAddresses(st.accounts);
+        this.isUnlocked = Boolean(st.unlocked);
+        return {
+          ...st,
+          autoLockMinutes: this.autoLockMinutes,
+          autoLockAt: st.unlocked ? this.autoLockAt : null,
+        };
+      } catch (err) {
+        console.warn(
+          '[wallet-vault] Rust sidecar unavailable, falling back to built-in Node AES-256-GCM vault:',
+          err instanceof Error ? err.message : err
+        );
+        this.rustSidecarDisabled = true;
+      }
     }
     const disk = await this.loadDiskFile();
     this.syncTrackedAddresses(disk.accounts);
@@ -1742,9 +1762,9 @@ export class WalletVaultService {
 
   public async setupVault(passphrase: string): Promise<{ ok: boolean; status?: VaultStatus; error?: string }> {
     await this.ensurePrefsLoaded();
-    if (this.rustSidecar) {
+    if (this.activeRustSidecar) {
       try {
-        const status = await this.rustSidecar.setupVault(passphrase);
+        const status = await this.activeRustSidecar!.setupVault(passphrase);
         this.syncTrackedAddresses(status.accounts);
         this.isUnlocked = Boolean(status.unlocked);
         this.touchAutoLock();
@@ -1791,9 +1811,9 @@ export class WalletVaultService {
 
   public async unlock(passphrase: string): Promise<{ ok: boolean; status?: VaultStatus; error?: string }> {
     await this.ensurePrefsLoaded();
-    if (this.rustSidecar) {
+    if (this.activeRustSidecar) {
       try {
-        const status = await this.rustSidecar.unlock(passphrase);
+        const status = await this.activeRustSidecar!.unlock(passphrase);
         this.isUnlocked = Boolean(status.unlocked);
         this.touchAutoLock();
         return {
@@ -1871,10 +1891,10 @@ export class WalletVaultService {
     status?: VaultStatus;
     error?: string;
   }> {
-    if (this.rustSidecar) {
+    if (this.activeRustSidecar) {
       try {
         this.touchAutoLock();
-        const created = await this.rustSidecar.createWallet(label, algorithm);
+        const created = await this.activeRustSidecar!.createWallet(label, algorithm);
         if (created.status) this.syncTrackedAddresses(created.status.accounts);
         return { ok: true, ...created };
       } catch (err) {
@@ -1919,10 +1939,10 @@ export class WalletVaultService {
     label: string,
     seedInput: string
   ): Promise<{ ok: boolean; account?: WalletAccountPublic; status?: VaultStatus; error?: string }> {
-    if (this.rustSidecar) {
+    if (this.activeRustSidecar) {
       try {
         this.touchAutoLock();
-        const res = await this.rustSidecar.importSeed(label, seedInput);
+        const res = await this.activeRustSidecar!.importSeed(label, seedInput);
         if (res.status) this.syncTrackedAddresses(res.status.accounts);
         return { ok: true, ...res };
       } catch (err) {
@@ -1977,9 +1997,9 @@ export class WalletVaultService {
     if (!isValidClassicAddress(addr)) {
       return { ok: false, error: 'Invalid XRPL classic r-address.' };
     }
-    if (this.rustSidecar) {
+    if (this.activeRustSidecar) {
       try {
-        const res = await this.rustSidecar.addWatchOnly(label, addr, isHardwareLedger, derivationPath);
+        const res = await this.activeRustSidecar!.addWatchOnly(label, addr, isHardwareLedger, derivationPath);
         if (res.status) this.syncTrackedAddresses(res.status.accounts);
         return { ok: true, ...res };
       } catch (err) {
@@ -2010,8 +2030,8 @@ export class WalletVaultService {
   }
 
   public async removeAccount(walletId: string): Promise<VaultStatus> {
-    if (this.rustSidecar) {
-      return this.rustSidecar.removeAccount(walletId);
+    if (this.activeRustSidecar) {
+      return this.activeRustSidecar!.removeAccount(walletId);
     }
     const disk = await this.loadDiskFile();
     const target = disk.accounts.find((a) => a.id === walletId);
@@ -2673,10 +2693,10 @@ export class WalletVaultService {
     walletId: string,
     intent: WalletTxIntent
   ): Promise<TxSubmitResult> {
-    if (this.rustSidecar) {
+    if (this.activeRustSidecar) {
       try {
         this.touchAutoLock();
-        const { address, publicKeyHex } = await this.rustSidecar.getPublicKey(walletId);
+        const { address, publicKeyHex } = await this.activeRustSidecar!.getPublicKey(walletId);
         if (address !== intent.account) {
           return { ok: false, error: 'Signing key address mismatch with transaction Account.' };
         }
@@ -2690,7 +2710,7 @@ export class WalletVaultService {
         const txWithPub = { ...preflight.txJson, SigningPubKey: publicKeyHex };
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const signingHex = encodeForSigning(txWithPub as any);
-        const { signatureHex } = await this.rustSidecar.signPayload(walletId, signingHex);
+        const { signatureHex } = await this.activeRustSidecar!.signPayload(walletId, signingHex);
         const signedTx = { ...txWithPub, TxnSignature: signatureHex };
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const txBlob = encode(signedTx as any);
@@ -2763,14 +2783,14 @@ export class WalletVaultService {
     walletId: string,
     txJsonInput: Record<string, unknown>
   ): Promise<{ ok: boolean; txBlob?: string; signerAddress?: string; error?: string }> {
-    if (this.rustSidecar) {
+    if (this.activeRustSidecar) {
       try {
         this.touchAutoLock();
-        const { address, publicKeyHex } = await this.rustSidecar.getPublicKey(walletId);
+        const { address, publicKeyHex } = await this.activeRustSidecar!.getPublicKey(walletId);
         const txCopy = { ...txJsonInput, SigningPubKey: '' };
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const signingHex = encodeForMultiSigning(txCopy as any, address);
-        const { signatureHex } = await this.rustSidecar.signPayload(walletId, signingHex);
+        const { signatureHex } = await this.activeRustSidecar!.signPayload(walletId, signingHex);
         const partialSigned = {
           ...txCopy,
           Signers: [

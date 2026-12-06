@@ -147,7 +147,7 @@ def render_feature_card(shot_file: str, badge: str, title: str, subtitle: str, a
     draw.text((sx + 28, bar_y1 + 134), subtitle, fill=(148, 163, 184), font=FONT_SUB, anchor="lm")
 
     # Right-side version tag
-    draw.text((sx + target_w - 28, bar_y1 + 42), "v0.1.0-beta • Xahau 21337 • MIT Open Source", fill=(148, 163, 184), font=FONT_SMALL, anchor="rm")
+    draw.text((sx + target_w - 28, bar_y1 + 42), "v0.1.1-beta • Xahau 21337 • MIT Open Source", fill=(148, 163, 184), font=FONT_SMALL, anchor="rm")
     return img
 
 
@@ -168,7 +168,7 @@ def main():
             render_title_card(
                 "Trustless. Local. Agent-Ready.",
                 "Command Xahau Mainnet 21337 & run your own xahaud node in 1 click — zero custody, zero API limits.",
-                "XAHAU Command Center v0.1.0-beta  •  Download & Verify SHA-256",
+                "XAHAU Command Center v0.1.1-beta  •  Download & Verify SHA-256",
             )
         )
 

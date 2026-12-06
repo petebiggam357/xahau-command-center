@@ -46,7 +46,7 @@ jobs:
           - os: windows-latest
             cmd: npm run dist:win
             artifact: windows-exe
-          - os: macos-latest
+          - os: macos-14
             cmd: npm run dist:mac
             artifact: macos-dmg
     runs-on: ${{ matrix.os }}
